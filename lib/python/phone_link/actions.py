@@ -121,8 +121,10 @@ SCRIPTS: tuple[Action, ...] = (
             "link/address, adb, phone link, secrets, proxy, the port the laptop uses "
             "against the phone's listeners, tunnel, tether, internet), the APK a repair "
             "would install, the version the installed app reports and the phone SDK, and "
-            "whether the source checkout is newer than the installed flake lock; the "
-            "`ap_channel` line checks the configured band/channel against the current "
+            "whether the source checkout is newer than the installed flake lock; a "
+            "missing AP profile makes the phone-address and proxy-request checks skip "
+            "with `phone-ap-create` instead of probing the retired hotspot address, and "
+            "the `ap_channel` line checks the configured band/channel against the current "
             "regulatory domain without needing the AP up (ok, or warn naming the country "
             "and `phoneLink.ap.country`/`iw reg set`/2.4 GHz; skipped when the AP is off); "
             "exit non-zero if a required one is unmet; the adb check "
@@ -161,10 +163,10 @@ SCRIPTS: tuple[Action, ...] = (
         "phone-proxy-check",
         "status",
         "Proxy probe",
-        "Request through the proxy on the hotspot and AP addresses.",
+        "Request through the proxy on the AP and hotspot bootstrap addresses.",
         doc=(
-            "request through the proxy on the hotspot and AP addresses (needs root for "
-            "the secret)"
+            "request through the proxy on the AP address and the hotspot bootstrap "
+            "address `phone-fix-internet` uses (needs root for the secret)"
         ),
         usage="usage: phone-proxy-check",
         module="phone_link.commands.status",

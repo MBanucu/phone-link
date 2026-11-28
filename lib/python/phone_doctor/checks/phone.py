@@ -68,17 +68,26 @@ def check(ctx: Context) -> list[Result]:
         results.append(warn("phone_unlocked", "phone unlocked", "unknown"))
 
     target = ctx.target_ip
-    ips = ctx.phone_ips()
-    if target in ips:
-        results.append(ok("phone_address", "phone address", target))
-    else:
+    if target is None:
         results.append(
-            fail(
+            skip(
                 "phone_address",
                 "phone address",
-                f"{target} not on the phone (has: {' '.join(ips)} )",
+                "no AP profile (run phone-ap-create)",
             )
         )
+    else:
+        ips = ctx.phone_ips()
+        if target in ips:
+            results.append(ok("phone_address", "phone address", target))
+        else:
+            results.append(
+                fail(
+                    "phone_address",
+                    "phone address",
+                    f"{target} not on the phone (has: {' '.join(ips)} )",
+                )
+            )
 
     route = ""
     for line in ctx.adb("shell", "ip", "route", "show", "default").splitlines():

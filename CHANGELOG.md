@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `phone-doctor` no longer probes the phone's hotspot address when the local
+  AP profile is missing (#156). The hotspot was the #38 topology, retired by
+  #132/#133; a profile-less host is unconfigured, so `phone_address` and
+  `proxy request` now say `no AP profile (run phone-ap-create)` instead of
+  timing out against `10.244.108.165`. `phone-proxy-check` keeps its read-only
+  hotspot probe, described as the bootstrap address `phone-fix-internet` uses.
 - `tests/live/doctor-fix-proxy.sh --help` prints the usage and exits 0 as the
   normal user (#147). The root guard ran before the arguments were read, so
   asking what the destructive harness does was answered with the sudo refusal.
