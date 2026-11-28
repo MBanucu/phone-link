@@ -233,7 +233,69 @@ let
     exec ${pkgs.python3}/bin/python3 -m phone_link.unit.ap_fallback "$@"
   '';
 
+  # The relay's gost config.  The store template holds the listeners and the
+  # chain, with placeholders for the phone's address and the password; the
+  # relay renders it at start and hands gost only the file (-C), so the
+  # credential is never in argv.  gost 3 reads YAML or JSON, and building the
+  # template as JSON lets the renderer escape any character in the password.
+  gostConfig = pkgs.writeText "phone-gost.json" (
+    builtins.toJSON {
+      services = [
+        {
+          name = "socks";
+          addr = "127.0.0.1:${toString cfg.relaySocksPort}";
+          handler = {
+            type = "socks5";
+            chain = "phone";
+          };
+          listener = {
+            type = "tcp";
+          };
+        }
+        {
+          name = "http";
+          addr = "127.0.0.1:${toString cfg.relayHttpPort}";
+          handler = {
+            type = "http";
+            chain = "phone";
+          };
+          listener = {
+            type = "tcp";
+          };
+        }
+      ];
+      chains = [
+        {
+          name = "phone";
+          hops = [
+            {
+              name = "hop-0";
+              nodes = [
+                {
+                  name = "node-0";
+                  addr = "@PHONE_SOCKS_HOST@:@PHONE_SOCKS_PORT@";
+                  connector = {
+                    type = "socks5";
+                    auth = {
+                      username = cfg.proxyUser;
+                      password = "@PHONE_SOCKS_PASS@";
+                    };
+                  };
+                  dialer = {
+                    type = "tcp";
+                  };
+                }
+              ];
+            }
+          ];
+        }
+      ];
+    }
+  );
+  gostConfigFile = "${runtimeDir}/gost.json";
+
   relay = pkgs.writeShellScript "phone-socks-relay" ''
+    set -eu
     port=$(${runtimePort} ${portFile} ${toString cfg.proxyPort})
     host=$(${pkgs.coreutils}/bin/cat ${hostFile} 2>/dev/null || true)
     # The toggle writes a declared host or a gateway it discovered on the
@@ -243,10 +305,12 @@ let
       *.*.*.*) ;;
       *) host=${lib.escapeShellArg cfg.proxyHost} ;;
     esac
-    exec ${pkgs.gost}/bin/gost \
-      -L socks5://127.0.0.1:${toString cfg.relaySocksPort} \
-      -L http://127.0.0.1:${toString cfg.relayHttpPort} \
-      -F "socks5://${cfg.proxyUser}:$PHONE_SOCKS_PASS@$host:$port"
+    # The renderer reads the password from this process's environment and
+    # writes the root-only config gost is given; the unit's EnvironmentFile
+    # is still the only source.
+    ${pkgs.python3}/bin/python3 ${../../lib/phone-gost-config.py} \
+      ${gostConfig} ${gostConfigFile} "$host" "$port"
+    exec ${pkgs.gost}/bin/gost -C ${gostConfigFile}
   '';
 
   # The AP is a link, not an uplink.  NetworkManager's "shared" method ran
@@ -328,6 +392,8 @@ in
     toggle
     rejoin
     apFallback
+    gostConfig
+    gostConfigFile
     relay
     apAddress
     apSubnet
