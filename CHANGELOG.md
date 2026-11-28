@@ -115,6 +115,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command answers (`iw`, `nmcli`, `nft`, `systemctl`, `ip`, `probe`) stay in
   the modules that need them; `test_tun_toggle.py` still renders the real
   `lib/phone-tun-config.py`, so the running config is what the case checks.
+- The doctor's remaining shell suites run on the Python harness (#140).
+  `phone-doctor-context`, `phone-doctor-parallel`, `phone-doctor-stream` and
+  `phone-doctor-fix` are now `test_doctor_context.py`,
+  `test_doctor_parallel.py`, `test_doctor_stream.py` and `test_doctor_fix.py`
+  in `tests/python/phone_link_tests`, case for case: the same 31 cases and 66
+  assertions. The streaming flush, `--jobs` interleaving and repair order are
+  unchanged, and the four `tests/*.test.sh` files are gone. The live repair
+  suite `tests/live/doctor-fix-proxy.sh` is #144, not part of this port.
 
 ### Removed
 
