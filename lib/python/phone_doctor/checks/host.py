@@ -53,7 +53,7 @@ def check(ctx: Context) -> list[Result]:
             warn(
                 "ap_profile",
                 "ap profile",
-                f"{ctx.ap_con} missing (run phone-ap-create, or hotspot mode)",
+                f"{ctx.ap_con} missing (run phone-ap-create)",
             )
         )
 
@@ -70,7 +70,7 @@ def check(ctx: Context) -> list[Result]:
             warn(
                 "ap_address",
                 "ap address",
-                f"{ctx.ap_if} has no IPv4 (hotspot mode)",
+                f"{ctx.ap_if} has no IPv4 (no AP profile)",
             )
         )
 

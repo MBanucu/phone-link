@@ -1,9 +1,8 @@
-"""The doctor suite, case for case with tests/phone-doctor.test.sh.
+"""The doctor suite, ported from the shell suite this replaced.
 
-Each method is one numbered section of the shell suite this replaced
-(``tests/phone-doctor.test.sh``, removed in #117); ``CASES`` names the section
-and how many assertions it made, and ``test_case_inventory`` refuses to run if
-a method is unmapped or an assertion total drifts.
+``CASES`` maps each remaining numbered section to its Python test and how many
+assertions it makes, and ``test_case_inventory`` refuses to run if a method is
+unmapped or an assertion total drifts.
 """
 
 from __future__ import annotations
@@ -33,7 +32,6 @@ CASES: tuple[ShellCase, ...] = (
     ShellCase("2", "test_case_02_no_phone", 5),
     ShellCase("3", "test_case_03_locked_phone", 3),
     ShellCase("4", "test_case_04_forwarding_off", 4),
-    ShellCase("5", "test_case_05_hotspot_mode", 5),
     ShellCase("6", "test_case_06_dead_proxy", 2),
     ShellCase("6b", "test_case_06b_listening_port_mismatch", 3),
     ShellCase("7", "test_case_07_missing_secrets", 3),
@@ -79,7 +77,7 @@ CASES: tuple[ShellCase, ...] = (
     ShellCase("release", "test_case_99_release", 2),
 )
 
-SHELL_ASSERTIONS = 184
+SHELL_ASSERTIONS = 179
 
 
 class DoctorCase(Case):
@@ -188,31 +186,6 @@ class DoctorCase(Case):
         analyze = self.sandbox.run("--analyze")
         self.assert_matches(
             analyze, r"^warn ip_forward ", "--analyze reports it as a warning"
-        )
-
-    # -- 5 -------------------------------------------------------------
-    def test_case_05_hotspot_mode(self) -> None:
-        self.sandbox.touch_log("ap_addr")
-        self.sandbox.touch_log("nmcli_cons")
-        self.sandbox.remove_log("ap-profile")
-        self.sandbox.write_log(
-            "ips",
-            "2: wlan0    inet 10.244.108.165/24 brd 10.244.108.255 "
-            "scope global wlan0\n",
-        )
-        run = self.sandbox.run()
-        self.assert_exit(run, 0, "hotspot mode exits 0")
-        self.assert_contains(run, "warn  ap profile", "warns about the AP profile")
-        self.assert_contains(run, "warn  ap address", "warns about the AP address")
-        self.assert_matches(
-            run,
-            r"skip  ap units.*phoneLink.ap is off",
-            "skips the module-only AP checks",
-        )
-        self.assert_matches(
-            run,
-            r"proxy request.*10.244.108.165:1080 -> 200",
-            "checks the hotspot address",
         )
 
     # -- 6 -------------------------------------------------------------
@@ -1141,10 +1114,10 @@ class DoctorCase(Case):
     def test_case_inventory(self) -> None:
         """Every ported section has one Python test and its assertions.
 
-        The shell suite this replaced has been deleted, so its 51 numbered
-        sections and the unnumbered release check are frozen here: a case that
-        disappears, a section mapped twice, or an assertion count that no
-        longer totals 199 fails before anything is trusted.
+        The shell suite this replaced has been deleted, so its numbered
+        sections are frozen here: a case that disappears, a section mapped
+        twice, or an assertion count that no longer totals the frozen number
+        fails before anything is trusted.
         """
         names = {
             name
@@ -1156,8 +1129,8 @@ class DoctorCase(Case):
             names,
             "CASES and the test methods disagree",
         )
-        self.assertEqual(len(CASES), 49)
-        self.assertEqual(len({case.section for case in CASES}), 49)
+        self.assertEqual(len(CASES), 48)
+        self.assertEqual(len({case.section for case in CASES}), 48)
         self.assertEqual(sum(case.assertions for case in CASES), SHELL_ASSERTIONS)
 
 

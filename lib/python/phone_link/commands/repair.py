@@ -23,8 +23,10 @@ from .common import _first_line, _only_help, _serial, _shell, _tool
 USAGE_FIX_INTERNET = """usage: phone-fix-internet [--check] [--help]
 
 Restores internet for the APK download/version check by trying mobile data,
-USB tethering and the phone hotspot (the laptop joining as a client), checking
-HTTPS after each step. --check only reports whether internet already works.
+USB tethering and, as an emergency bootstrap, the phone hotspot (the laptop
+joining as a client), checking HTTPS after each step. The hotspot is only a
+way to fetch the APK when the tunnel and proxy are down; it is not a supported
+topology. --check only reports whether internet already works.
 """
 
 USAGE_FIX_APK = """usage: phone-fix-apk [--refresh] [--releases [N]] [--check]
@@ -79,7 +81,7 @@ def _run_tool(name: str, *args: str) -> int:
 
 
 def phone_fix_internet(args: list[str]) -> int:
-    """Restore internet by trying mobile data, USB tethering and the hotspot."""
+    """Restore internet, with the hotspot only as an emergency bootstrap."""
     _only_help([value for value in args if value != "--check"], USAGE_FIX_INTERNET)
     check_only = "--check" in args
 
@@ -110,7 +112,10 @@ def phone_fix_internet(args: list[str]) -> int:
         log("internet is up over USB tethering")
         return 0
 
-    log("trying the phone hotspot (laptop as a Wi-Fi client)")
+    # Emergency bootstrap only: the hotspot exists to fetch the APK when the
+    # tunnel and proxy are down. It is not a topology, and nothing else in the
+    # project treats it as one.
+    log("trying the phone hotspot (emergency bootstrap; laptop as a Wi-Fi client)")
     status(["adb", "-s", serial, "shell", "svc", "wifi", "disable"])
     status(
         [
@@ -150,7 +155,7 @@ def phone_fix_internet(args: list[str]) -> int:
         )
     time.sleep(10 * settings.PHONE_FIX_SETTLE)
     if _online():
-        log("internet is up over the phone hotspot")
+        log("internet is up over the phone hotspot (bootstrap complete)")
         return 0
 
     die("could not restore internet; connect a working uplink and run phone-net-status")

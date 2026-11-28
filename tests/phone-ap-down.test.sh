@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Hermetic tests for bin/phone-ap-down: stub id/nmcli, no phone, no network, no
-# root. The default path still joins the phone's hotspot; --client stops the AP
-# and leaves the radio free by never asking for the hotspot. The AP-state parser
-# the Status page's switch uses is covered here too, without GTK.
+# root. Stopping the AP is the whole command: it must leave the radio free and
+# never join the phone's hotspot. The AP-state parser the Status page's switch
+# uses is covered here too, without GTK.
 set -u
 
 BASH_BIN=$(command -v bash)
@@ -12,15 +12,16 @@ SCRIPT=$ROOT/bin/phone-ap-down
 . "$ROOT/tests/lib/harness.sh"
 suite
 
-export PHONE_HOTSPOT_CON=PhoneHotspot
 export PHONE_AP_CON=phonelink
+# The removed hotspot join must not come back through an inherited override.
+unset PHONE_HOTSPOT_CON
 
 stub_cmd id "$STUBS" <<'EOF'
 printf '0\n'
 EOF
 
 # Every nmcli call is logged. FAIL_DOWN makes the AP stop fail, so the command
-# has to report it instead of going on to the hotspot or claiming success.
+# has to report it instead of claiming success.
 stub_cmd nmcli "$STUBS" <<'EOF'
 printf '%s\n' "$*" >>"$LOG/nmcli"
 case "$*" in
@@ -36,7 +37,7 @@ run() {
   "$BASH_BIN" "$SCRIPT" "$@" >"$LOG/out" 2>&1
 }
 
-# 1. Default: stop the AP, then join the phone's own hotspot, as before.
+# 1. Default: stop the AP, leave the radio free and join nothing.
 rm -f "$LOG/nmcli"
 if run; then ok "the default run exits 0"; else
   bad "the default run exits 0" "$(cat "$LOG/out")"
@@ -44,38 +45,23 @@ fi
 grep -qx 'connection down phonelink' "$LOG/nmcli" \
   && ok "the default run stops the AP" \
   || bad "the default run stops the AP" "$(cat "$LOG/nmcli" 2>/dev/null)"
-grep -qx 'connection up PhoneHotspot' "$LOG/nmcli" \
-  && ok "the default run joins the phone hotspot" \
-  || bad "the default run joins the phone hotspot" "$(cat "$LOG/nmcli" 2>/dev/null)"
-grep -q 'joined the phone hotspot PhoneHotspot' "$LOG/out" \
-  && ok "the default run reports the hotspot" \
-  || bad "the default run reports the hotspot" "$(cat "$LOG/out")"
-
-# 2. --client: stop the AP and never join the hotspot.
-rm -f "$LOG/nmcli"
-if run --client; then ok "--client exits 0"; else
-  bad "--client exits 0" "$(cat "$LOG/out")"
-fi
-grep -qx 'connection down phonelink' "$LOG/nmcli" \
-  && ok "--client stops the AP" \
-  || bad "--client stops the AP" "$(cat "$LOG/nmcli" 2>/dev/null)"
 if grep -q '^connection up ' "$LOG/nmcli"; then
-  bad "--client never joins a network" "$(cat "$LOG/nmcli")"
+  bad "the default run never joins a network" "$(cat "$LOG/nmcli")"
 else
-  ok "--client never joins a network"
+  ok "the default run never joins a network"
 fi
 grep -q 'Wi-Fi is free for NetworkManager to scan and join' "$LOG/out" \
-  && ok "--client reports the free radio" \
-  || bad "--client reports the free radio" "$(cat "$LOG/out")"
+  && ok "the default run reports the free radio" \
+  || bad "the default run reports the free radio" "$(cat "$LOG/out")"
 
-# 2b. A runtime 2.4 GHz fallback is undone while the profile is down, so the
-#     next phone-ap-up tries 5 GHz again.
+# 2. A runtime 2.4 GHz fallback is undone while the profile is down, so the
+#    next phone-ap-up tries 5 GHz again.
 rm -f "$LOG/nmcli"
 export PHONE_AP_FALLBACK=1
 export PHONE_AP_FALLBACK_STATE=$TMP/fallback.state
 export PHONE_AP_BAND=a PHONE_AP_CHANNEL=149 PHONE_AP_CHANNEL_WIDTH=80
 printf 'attempted=now\n' >"$PHONE_AP_FALLBACK_STATE"
-if run --client; then ok "a fallback run still stops the AP"; else
+if run; then ok "a fallback run still stops the AP"; else
   bad "a fallback run still stops the AP" "$(cat "$LOG/out")"
 fi
 grep -qx 'connection modify phonelink 802-11-wireless.band a 802-11-wireless.channel 149 802-11-wireless.channel-width 80' "$LOG/nmcli" \
@@ -90,7 +76,7 @@ unset PHONE_AP_FALLBACK PHONE_AP_FALLBACK_STATE PHONE_AP_BAND PHONE_AP_CHANNEL P
 
 # 3. A failed AP stop is reported and exits non-zero; nothing else runs.
 rm -f "$LOG/nmcli"
-if FAIL_DOWN=1 run --client; then bad "a failed AP stop exits non-zero"; else
+if FAIL_DOWN=1 run; then bad "a failed AP stop exits non-zero"; else
   ok "a failed AP stop exits non-zero"
 fi
 grep -q 'could not stop phonelink' "$LOG/out" \
@@ -102,23 +88,31 @@ else
   ok "a failed AP stop still joins nothing"
 fi
 
-# 5. --help prints the flag without touching the radio.
+# 4. --help prints the usage without touching the radio.
 rm -f "$LOG/nmcli"
 if run --help; then ok "--help exits 0"; else bad "--help exits 0"; fi
-grep -q -- '--client' "$LOG/out" && ok "--help documents --client" \
-  || bad "--help documents --client" "$(cat "$LOG/out")"
+grep -q '^usage: phone-ap-down' "$LOG/out" && ok "--help prints the usage" \
+  || bad "--help prints the usage" "$(cat "$LOG/out")"
+if grep -q -- '--client' "$LOG/out"; then
+  bad "--help does not mention the removed flag" "$(cat "$LOG/out")"
+else
+  ok "--help does not mention the removed flag"
+fi
 [ -e "$LOG/nmcli" ] && bad "--help changes nothing" || ok "--help changes nothing"
 
-# 5. An unknown flag is refused before anything is stopped.
-rm -f "$LOG/nmcli"
-if run --bogus; then bad "an unknown flag exits non-zero"; else
-  ok "an unknown flag exits non-zero"
-fi
-grep -q 'unknown argument: --bogus' "$LOG/out" \
-  && ok "an unknown flag is named" \
-  || bad "an unknown flag is named" "$(cat "$LOG/out")"
-[ -e "$LOG/nmcli" ] && bad "an unknown flag changes nothing" \
-  || ok "an unknown flag changes nothing"
+# 5. An unknown flag is refused before anything is stopped, and the removed
+#    --client is just another unknown flag now.
+for flag in --bogus --client; do
+  rm -f "$LOG/nmcli"
+  if run "$flag"; then bad "$flag exits non-zero"; else
+    ok "$flag exits non-zero"
+  fi
+  grep -q "unknown argument: $flag" "$LOG/out" \
+    && ok "$flag is named" \
+    || bad "$flag is named" "$(cat "$LOG/out")"
+  [ -e "$LOG/nmcli" ] && bad "$flag changes nothing" \
+    || ok "$flag changes nothing"
+done
 
 # 6. The pure AP-state parser the Status page uses.
 if PYTHONPATH="$ROOT/lib/python" python3 - <<'PY'

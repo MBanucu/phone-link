@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `phone-ap-down` now only stops the access point and leaves the radio free: it
+  no longer joins the phone's hotspot, and the `--client` flag is gone rather
+  than kept as an alias (#133). The hotspot was the inverted topology #38
+  closed as not planned. The Status page switch and the docs run the same
+  command with no flag.
 - `lib/phone-net.sh` moved to `tests/live/lib/phone-net.sh` (#136). It was the
   last shell file under `lib/`, and nothing in the runtime closure read it:
   only `tests/live/hairpin-measure.sh` and `tests/live/doctor-fix-proxy.sh`
@@ -68,6 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- `phone-wifi-concurrency` and the doctor's hotspot-mode case and wording
+  (#133). The STA+AP probe existed only to decide #38; a missing AP profile is
+  now reported as a missing profile, not as a second supported mode. The
+  hotspot remains only in `phone-fix-internet`, as the emergency bootstrap for
+  fetching the APK when the tunnel and proxy are down.
 - `phoneLink.ap.role` (#132). Its `"external"` value advertised an always-on AP
   on another host, a topology #37 closed as not planned: the project is a
   laptop-hosted AP with the phone as its client. The option is gone, so

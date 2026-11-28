@@ -24,12 +24,11 @@ The table is generated from `lib/python/phone_link/actions.py` by
 | `net-check` | fetch a fresh URL with curl, Chrome and Nix, reporting which of the three reach the internet |
 | `phone-proxy-check` | request through the proxy on the hotspot and AP addresses (needs root for the secret) |
 | `phone-usb-tether-check` | report whether USB tethering is active and whether the internet answers over the host's tether route |
-| `phone-wifi-concurrency` | report whether Wi-Fi client and hotspot can run together (STA+AP), read-only; exit 2 if the phone does not say |
 | `phone-fix-tunnel` | start `phone-tun`, or restart it when its route is missing, and wait for the route (`--check` reports only) |
 | `phone-tunnel-run` | run the built tunnel config in the foreground |
 | `phone-tunnel-run --via-adb` | same, with the upstream reached through `adb reverse` |
 | `phone-ap-up` | preflight the radio and the configured channel's regulatory state (read-only: `iw phy`/`iw reg get`), then `nmcli connection up phonelink`; a passive-only or disabled channel exits before the supplicant timeout with the country and the fixes, and a failure while the channel is allowed hints at a stale wpa_supplicant and `systemctl restart NetworkManager`; with `ap.fallback.enable` either failure makes one 2.4 GHz attempt at `ap.fallback.channel`/`channelWidth` instead of leaving no link |
-| `phone-ap-down` | drop the AP and rejoin the phone's hotspot; `--client` stops the AP and leaves the radio free for NetworkManager, without joining anything; a runtime 2.4 GHz fallback is undone while the profile is down, so the next up tries 5 GHz again |
+| `phone-ap-down` | stop the AP and leave the radio free for NetworkManager to scan and join a normal network; a runtime 2.4 GHz fallback is undone while the profile is down, so the next up tries 5 GHz again |
 | `phone-ap-create` | create the `phonelink` AP profile on 5 GHz channel 149 at 80 MHz from the root-only `PHONE_AP_PASS` secret (`--refresh` rewrites it after a PSK change, `--check` reports) |
 | `phone-ap-delete` | delete the `phonelink` AP profile from NetworkManager, bringing it down first if active (`--check` reports, `--yes` skips the prompt; a declared profile returns at the next boot) |
 | `phone-fix-forwarding` | set `net.ipv4.ip_forward=1` for the running kernel (`--check` reports only) |
@@ -45,7 +44,7 @@ The table is generated from `lib/python/phone_link/actions.py` by
 | `phone-usb-tether-default` | make USB tethering the default USB action, keeping adb (`--check` reports only) |
 | `phone-tether-cycle` | switch USB to MTP so `net-check` runs with RNDIS off, then lock and unlock the phone to restore the tether, verify it and report (`--yes` skips the prompt; needs the PIN, so run with `sudo`) |
 | `phone-fix-mobile-data` | enable the phone's mobile data and wait for a default route (`--check` reports only) |
-| `phone-fix-internet` | restore internet for the APK download/check by trying mobile data, USB tethering, then the phone hotspot with the laptop as a client, verifying HTTPS after each (`--check` reports only) |
+| `phone-fix-internet` | restore internet for the APK download/check by trying mobile data, USB tethering, then, as an emergency bootstrap only, the phone hotspot with the laptop as a client, verifying HTTPS after each (`--check` reports only) |
 | `phone-proxy-install` | install/update the proxy app — with no argument the newest signed release of `MBanucu/phone-link-proxy` (`PHONE_PROXY_REPO` overrides), checksum checked, unless an APK is named; `--release [TAG]` takes a named release instead, `--build` names the app's repository and refuses (this checkout no longer builds it), `--fdroid` fetches the legacy vendored app instead, `--replace-signer` exports the saved proxies first (`phone-proxy-export`), uninstalls and installs, then imports them back and starts/verifies the proxy that was in use — an app that cannot export is not uninstalled, and for the vendored app the old loss-on-uninstall still applies; `--pull` copies the installed APK off the phone, `--status` reports the version; for `org.phonelink.proxy` it also grants `WRITE_SECURE_SETTINGS` and the battery allowlist, so the app can turn wireless debugging back on itself, and after an install or update it reads only `auto_start` and `port` from the app's non-secret `state.txt` and reports the listener it observes: with auto-start on it waits for the app's package-replacement receiver and names the stored port, falling back to the documented `START` when the service stays down, and with auto-start off it says the proxy stays stopped until it is started — no manual "open the app" step, and a stale or absent `state.txt` never fails the install; the `--replace-signer` restore ends with the listener's observed state too |
 | `phone-proxy-uninstall` | remove the proxy app (`--check` previews, `--keep-data` keeps app data, `--yes` skips the prompt) |
 | `phone-proxy-setup` | the first-run path: start the proxy through the app's own intent with the port, credentials and auto-start as extras, then verify a request through the listener; `--max-connections N` also sends the SOCKS connection ceiling (16..1024, left out the app keeps its saved value — 256 on a fresh install), and `--check` reports the settings, including the ceiling when the app prints it, and checks the request |
@@ -120,12 +119,11 @@ environment.systemPackages = [ phone-link.packages.${pkgs.system}.phone-link-gui
 The **Status** page opens with a **PhoneLink access point** switch, above the
 doctor's findings. It reads the real state without root (the AP connection
 active, or `iw dev <ap_if> info` reporting `type AP`) and runs `phone-ap-up`
-when switched on or `phone-ap-down --client` when switched off, through the same
+when switched on or `phone-ap-down` when switched off, through the same
 sudo/pkexec path as the action rows. While it is off the subtitle says the phone
 link is down by design and that a network is joined in system settings; the
 switch is not persisted, so a reboot returns to the configured boot state
-(`phoneLink.ap.autoconnect`). The action row's menu carries the same
-`--client` variant.
+(`phoneLink.ap.autoconnect`).
 
 Re-checking the setup no longer replaces the page with one loading screen: every
 row stays visible with its own spinner and a `Checking…` subtitle, the Fix

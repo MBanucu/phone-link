@@ -185,20 +185,6 @@ SCRIPTS: tuple[Action, ...] = (
         module="phone_link.commands.status",
         function="phone_usb_tether_check",
     ),
-    Action(
-        "phone-wifi-concurrency",
-        "status",
-        "Wi-Fi concurrency",
-        "Report whether the phone runs a Wi-Fi client and hotspot at once.",
-        doc=(
-            "report whether Wi-Fi client and hotspot can run together (STA+AP), "
-            "read-only; exit 2 if the phone does not say"
-        ),
-        usage="usage: phone-wifi-concurrency",
-        usage_const="USAGE_CONCURRENCY",
-        module="phone_link.commands.status",
-        function="phone_wifi_concurrency",
-    ),
     # -- tunnel ----------------------------------------------------
     Action(
         "phone-fix-tunnel",
@@ -259,22 +245,20 @@ SCRIPTS: tuple[Action, ...] = (
     Action(
         "phone-ap-down",
         "ap",
-        "Drop the access point",
-        "Stop the AP and rejoin the phone's own hotspot.",
+        "Stop the access point",
+        "Stop the AP and leave the radio free for a normal network.",
         doc=(
-            "drop the AP and rejoin the phone's hotspot; `--client` stops the AP and "
-            "leaves the radio free for NetworkManager, without joining anything; a "
-            "runtime 2.4 GHz fallback is undone while the profile is down, so the next "
-            "up tries 5 GHz again"
+            "stop the AP and leave the radio free for NetworkManager to scan and join "
+            "a normal network; a runtime 2.4 GHz fallback is undone while the profile "
+            "is down, so the next up tries 5 GHz again"
         ),
-        usage="usage: phone-ap-down [--client] [--help]",
+        usage="usage: phone-ap-down [--help]",
         usage_const="USAGE_AP_DOWN",
         module="phone_link.commands.ap",
         function="phone_ap_down",
         root=True,
         destructive=True,
-        confirm="The phone leaves the laptop's access point.",
-        variants=(Variant("Leave Wi-Fi free for a normal network", ("--client",)),),
+        confirm="The phone link goes down until phone-ap-up runs again.",
     ),
     Action(
         "phone-ap-create",
@@ -510,11 +494,11 @@ SCRIPTS: tuple[Action, ...] = (
         "phone-fix-internet",
         "phone",
         "Restore internet",
-        "Try mobile data, USB tethering, then the phone hotspot, verifying HTTPS.",
+        "Try mobile data, USB tethering, then the hotspot bootstrap, verifying HTTPS.",
         doc=(
             "restore internet for the APK download/check by trying mobile data, USB "
-            "tethering, then the phone hotspot with the laptop as a client, verifying "
-            "HTTPS after each (`--check` reports only)"
+            "tethering, then, as an emergency bootstrap only, the phone hotspot with "
+            "the laptop as a client, verifying HTTPS after each (`--check` reports only)"
         ),
         usage="usage: phone-fix-internet [--check] [--help]",
         usage_const="USAGE_FIX_INTERNET",

@@ -161,7 +161,7 @@ grep -Eq "phone-proxy-install ($PHONE_APK_CACHE/.*\.apk)$" "$LOG/actions" \
 grep -q -- '--fdroid' "$LOG/actions" && bad "does not download to repair" || ok "does not download to repair"
 
 # 12. A missing AP profile is created from the secret.
-printf 'warn ap_profile phonelink missing (run phone-ap-create, or hotspot mode)\n' >"$LOG/problems"
+printf 'warn ap_profile phonelink missing (run phone-ap-create)\n' >"$LOG/problems"
 rm -f "$LOG/actions"
 if run --yes; then ok "ap_profile fix exits 0"; else bad "ap_profile fix exits 0" "$(cat "$LOG/out")"; fi
 grep -qx 'phone-ap-create' "$LOG/actions" && ok "runs phone-ap-create" \

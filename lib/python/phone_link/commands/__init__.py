@@ -30,7 +30,6 @@ COMMANDS = {
     "net-check": status.net_check,
     "phone-proxy-check": status.phone_proxy_check,
     "phone-usb-tether-check": status.phone_usb_tether_check,
-    "phone-wifi-concurrency": status.phone_wifi_concurrency,
     "phone-fix-tunnel": tunnel.phone_fix_tunnel,
     "phone-tunnel-run": tunnel.phone_tunnel_run,
     "phone-ap-up": ap.phone_ap_up,
