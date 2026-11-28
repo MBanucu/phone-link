@@ -56,6 +56,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   assertions, and the five `tests/*.test.sh` files are gone. The internet
   suite keeps its three-step order — mobile data, USB tethering, then the
   phone hotspot as the emergency bootstrap #133 leaves in place.
+- The tether and unlock suites run on the Python harness (#143).
+  `phone-usb-tether-default`, `phone-tether-cycle`, `phone-unlock`,
+  `phone-usb-tether-check` and `phone-reboot-unlock` are now
+  `test_usb_tether_default.py`, `test_tether_cycle.py`, `test_unlock.py`,
+  `test_usb_tether_check.py` and `test_reboot_unlock.py` in
+  `tests/python/phone_link_tests`, case for case: the same 36 cases and 106
+  assertions. The shared adb/ip/curl stubs are reused and the `wm`/`input`/
+  `settings` answers live in the modules that need them; the fake PIN and the
+  no-PIN-in-output assertions are kept.
 
 ### Removed
 

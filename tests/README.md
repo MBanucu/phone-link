@@ -11,8 +11,9 @@ Every shell suite is a `tests/*.test.sh` file. `tests/run` finds them, and the
 flake's `script` check calls the same runner over the same glob, so a shell
 suite outside `tests/*.test.sh` does not run in CI. `tests/run --list` prints
 what a selection would run. The suites already ported live under
-`tests/python/` and run as the `python-tests` check: the doctor and, since
-#139, the seven adb and Wi-Fi suites. Their sections below say so.
+`tests/python/` and run as the `python-tests` check: the doctor, since #139 the
+seven adb and Wi-Fi suites, and since #143 the five tether and unlock suites.
+Their sections below say so.
 
 ## Which suite for this change?
 
@@ -33,9 +34,6 @@ command is usually the first one to run.
 | `phone-ap-fallback` | the one 2.4 GHz attempt changes only band/channel/width, records the reason, and waits at boot | `lib/python/phone_link/unit/ap_fallback.py` |
 | `phone-ap-regdomain` | channel 149 is passive-only in country 00 and allowed in DE, for the command and the doctor | `lib/python/phone_link/regdomain.py` |
 | `phone-wifi-concurrency` | the recorded wifi/status/ip dumps are parsed for the concurrency report | `bin/phone-wifi-concurrency` |
-| `phone-usb-tether-check` | host routes and the phone side agree that USB tethering works | `bin/phone-usb-tether-check` |
-| `phone-usb-tether-default` | `svc usb setFunctions` is applied and read back | `bin/phone-usb-tether-default` |
-| `phone-tether-cycle` | an unhealthy tether is disabled, unlocked, restored and verified, or reported | `bin/phone-tether-cycle` |
 | `hairpin-measure` | the live hairpin script's self-test, dry-run plan, read-only check and table | `tests/live/hairpin-measure.sh` |
 
 ### Tunnel
@@ -83,6 +81,22 @@ These seven suites are Python now, in
 | `test_wifi_forget.py` | exactly the named saved network is forgotten | `bin/phone-wifi-forget` |
 | `test_wifi_reconnect.py` | the two global Wi-Fi settings are checked, applied and read back | `bin/phone-wifi-reconnect` |
 
+### Tether and unlock
+
+These five suites are Python now, in
+`tests/python/phone_link_tests/test_usb_tether_default.py`,
+`test_tether_cycle.py`, `test_unlock.py`, `test_usb_tether_check.py` and
+`test_reboot_unlock.py` (the `python-tests` check). The table names the module
+and what it proves.
+
+| Suite | Proves | Guards |
+| --- | --- | --- |
+| `test_usb_tether_default.py` | `svc usb setFunctions` is applied, retried and read back | `bin/phone-usb-tether-default` |
+| `test_tether_cycle.py` | an unhealthy tether is disabled, unlocked, restored and verified, or reported | `bin/phone-tether-cycle` |
+| `test_unlock.py` | a locked screen is woken, swiped and its PIN entered, with bounded polls | `bin/phone-unlock` |
+| `test_usb_tether_check.py` | host routes and the phone side agree that USB tethering works | `bin/phone-usb-tether-check` |
+| `test_reboot_unlock.py` | a phone that goes offline and comes back is unlocked after the reboot | `bin/phone-reboot-unlock` |
+
 ### Doctor
 
 `phone-doctor`'s own suite is Python now:
@@ -102,8 +116,6 @@ shell suites below cover the parts that still run in shell.
 
 | Suite | Proves | Guards |
 | --- | --- | --- |
-| `phone-unlock` | a locked screen is woken, swiped and its PIN entered, with bounded polls | `bin/phone-unlock` |
-| `phone-reboot-unlock` | a phone that goes offline and comes back is unlocked after the reboot | `bin/phone-reboot-unlock` |
 | `phone-as-root` | sudo re-runs the shim that was invoked and keeps the PHONE_* overrides | `lib/python/phone_link/phone.py` |
 | `phone-link-cli` | the registry covers every script, unknown ids fail, and `run` passes argv and exit status | `bin/phone-link` |
 | `registry` | the generated shims, COMMANDS map and docs table agree with the actions table, and each drift is caught | `lib/python/phone_link/registry_gen.py` |
