@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `proxy request` now say `no AP profile (run phone-ap-create)` instead of
   timing out against `10.244.108.165`. `phone-proxy-check` keeps its read-only
   hotspot probe, described as the bootstrap address `phone-fix-internet` uses.
+- `lib/python/phone_link/config.py` reads `/etc/phone-link/env` through a
+  context manager, so the file handle is closed explicitly and no
+  `ResourceWarning` escapes (#160). A missing file still returns an empty
+  mapping.
 - `tests/live/doctor-fix-proxy.sh --help` prints the usage and exits 0 as the
   normal user (#147). The root guard ran before the arguments were read, so
   asking what the destructive harness does was answered with the sudo refusal.

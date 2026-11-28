@@ -9,12 +9,20 @@ user actions do not, and that status is the doctor's JSON unchanged.
 
 from __future__ import annotations
 
+import builtins
+import gc
+import importlib
 import json
+import sys
 import unittest
+import warnings
 from dataclasses import dataclass
 from typing import Any
 
 from .harness import PYTHONPATH, ROOT, Case, Run
+
+sys.path.insert(0, PYTHONPATH)
+config = importlib.import_module("phone_link.config")
 
 
 @dataclass(frozen=True)
@@ -184,6 +192,48 @@ print("ok")
         run = self.run_cli("--help")
         self.assert_exit(run, 0, "--help exits 0")
         self.assert_contains(run, "check-registry", "--help lists the commands")
+
+    # -- config --------------------------------------------------------
+    def test_read_env_file_closes_the_handle(self) -> None:
+        """The env file is closed, so no ResourceWarning escapes (#160)."""
+        path = self.sandbox.root / "phone-link-env"
+        path.write_text("PHONE_FOO='bar baz'\nexport PHONE_BAR=2\n", encoding="utf-8")
+        real_open = builtins.open
+        handles: list[Any] = []
+
+        def tracking_open(*args: Any, **kwargs: Any) -> Any:
+            handle = real_open(*args, **kwargs)
+            handles.append(handle)
+            return handle
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            builtins.open = tracking_open
+            try:
+                values = config.read_env_file(str(path))
+                missing = config.read_env_file(str(path.with_name("missing")))
+            finally:
+                builtins.open = real_open
+            unclosed = [handle for handle in handles if not handle.closed]
+            del handles[:]
+            gc.collect()
+
+        self.assertEqual(
+            values,
+            {"PHONE_FOO": "bar baz", "PHONE_BAR": "2"},
+            "read_env_file still parses the file",
+        )
+        self.assertEqual(missing, {}, "a missing file is still an empty mapping")
+        self.assertEqual(unclosed, [], "read_env_file leaves no handle open")
+        self.assertEqual(
+            [
+                warning
+                for warning in caught
+                if issubclass(warning.category, ResourceWarning)
+            ],
+            [],
+            "read_env_file emits no ResourceWarning",
+        )
 
     # -- parity --------------------------------------------------------
     def test_case_inventory(self) -> None:
