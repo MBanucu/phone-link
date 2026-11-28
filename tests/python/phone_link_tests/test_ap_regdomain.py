@@ -4,9 +4,9 @@ The shell suite this replaced proved that the captured ``iw reg get`` and
 ``iw phy`` fixtures parse country 00 (149 passive) and DE (149 allowed), that
 the per-channel wiphy list wins over a stale global domain, that an unreadable
 domain is unknown rather than a block, and that the doctor's ``ap_channel``
-warns in country 00, is ok in DE and on 2.4 GHz, and skips a switched-off AP or
-a missing ``iw``.  ``CASES`` names each numbered section and its assertion
-count.
+warns in country 00 and is ok in DE on a host without the AP profile, is ok on
+2.4 GHz, and skips a missing ``iw``.  It no longer skips for the profile being
+off (#173).  ``CASES`` names each numbered section and its assertion count.
 
 The library sections run the same here-doc Python the shell suite ran; the
 doctor section installs one local ``iw`` answer and calls ``ap.check`` the way
@@ -34,10 +34,10 @@ CASES: tuple[ShellCase, ...] = (
     ShellCase("1", "test_case_01_iw_reg", 1),
     ShellCase("2", "test_case_02_iw_phy", 1),
     ShellCase("3", "test_case_03_unknown", 1),
-    ShellCase("4", "test_case_04_doctor", 7),
+    ShellCase("4", "test_case_04_doctor", 8),
 )
 
-SHELL_ASSERTIONS = 10
+SHELL_ASSERTIONS = 11
 
 IW = r"""
 case "$*" in
@@ -141,19 +141,21 @@ stubs = sys.argv[3]
 marker = log / "ap-profile"
 
 CASES = (
-    ("warn-00", "country-00", "a", "149", True),
-    ("ok-de", "country-de", "a", "149", True),
+    ("warn-00", "country-00", "a", "149", False),
+    ("ok-de", "country-de", "a", "149", False),
     ("ok-bg", "country-00", "bg", "6", True),
-    ("skip-off", "country-00", "a", "149", False),
 )
 
 
 def result(name):
-    for item in ap.check(ctx):
+    items = ap.check(ctx)
+    for item in items:
         if item.cid == "ap_channel":
             print(f"{name}|{item.status.value}|{item.detail}")
-            return
-    raise AssertionError(f"no ap_channel in {name}")
+        elif item.cid == "ap_units":
+            print(f"{name}|units|{item.status.value}|{item.detail}")
+    if not any(item.cid == "ap_channel" for item in items):
+        raise AssertionError(f"no ap_channel in {name}")
 
 
 for name, capture, band, channel, enabled in CASES:
@@ -179,9 +181,10 @@ for name, capture, band, channel, enabled in CASES:
     )
     result(name)
 
-# No iw in PATH: skip, not warn and not a crash.  The AP must be declared,
-# otherwise ap_channel is skipped for the profile being off before iw is read.
-marker.write_text("phonelink\\n")
+# No iw in PATH: skip, not warn and not a crash.  No AP profile either, to
+# prove the profile is not what gates the check.
+if marker.exists():
+    marker.unlink()
 ctx = Context(
     {
         "PATH": "/nonexistent",
@@ -261,7 +264,14 @@ class ApRegdomainCase(Case):
             "2.4 GHz is ok in country 00",
         )
         self.assert_contains(
-            run, "skip-off|skip|phoneLink.ap is off", "AP off skips ap_channel"
+            run,
+            "warn-00|units|skip|phoneLink.ap is off",
+            "the unit checks still skip without the profile",
+        )
+        self.assert_absent(
+            run,
+            r"^warn-00\|skip\|",
+            "the channel check does not skip for the AP profile being off",
         )
         self.assert_contains(
             run, "skip-no-iw|skip|iw not installed", "missing iw skips ap_channel"

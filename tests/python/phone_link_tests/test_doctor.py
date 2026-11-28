@@ -90,6 +90,10 @@ class DoctorCase(Case):
         fixtures.install(self.sandbox)
         fixtures.fresh_state(self.sandbox)
 
+    @staticmethod
+    def fixture(name: str) -> str:
+        return (ROOT / "tests" / "fixtures" / name).read_text()
+
     # -- 1 -------------------------------------------------------------
     def test_case_01_ready_setup(self) -> None:
         run = self.sandbox.run()
@@ -201,20 +205,25 @@ class DoctorCase(Case):
             "never attempts a proxy request without a target",
         )
 
-    def test_ap_enable_off_does_not_claim_the_ap(self) -> None:
-        """An undeclared AP prints the skips, not a declaration.
+    def test_ap_enable_off_still_checks_the_channel(self) -> None:
+        """An undeclared AP skips its units but still reports the channel.
 
-        `phoneLink.ap.enable = false` removes the profile marker, so the
-        report must not keep a line saying this laptop owns the AP: only the
-        AP-off skips belong on that host (#163).
+        `phoneLink.ap.enable = false` removes the profile marker, so the unit,
+        drop and station checks have nothing to inspect. The channel check does
+        not need the profile: it reads only `iw` and the configured
+        band/channel, so it runs and gives the warning a user needs before
+        `phone-ap-create` (#173).
         """
         self.sandbox.remove_log("ap-profile")
+        self.sandbox.write_log("iw_phy", self.fixture("iw-phy-channels-country-00.txt"))
+        self.sandbox.write_log("iw_reg", self.fixture("iw-reg-country-00.txt"))
         run = self.sandbox.run()
         self.assert_exit(run, 0, "an undeclared AP is not a failure")
         self.assert_matches(
             run,
-            r"skip  ap channel\s+phoneLink\.ap is off",
-            "the channel check says the AP is off",
+            r"warn  ap channel.*channel 149 \(5 GHz, band a\) is passive-only "
+            r"in regulatory domain 00",
+            "the passive-only channel is reported without the profile",
         )
         self.assert_matches(
             run,
@@ -223,14 +232,29 @@ class DoctorCase(Case):
         )
         self.assert_absent(
             run,
+            r"skip  ap channel",
+            "the channel check is not skipped with the AP off",
+        )
+        self.assert_absent(
+            run,
             r"(?i)ap role|this laptop owns the AP|"
-            r"^ok    ap (role|dhcp|noforward|forward drop|channel|station)\b",
+            r"^ok    ap (role|dhcp|noforward|forward drop|station)\b",
             "never claims the AP is declared",
         )
         self.assert_absent(
             run,
             r"^ok    ap (dhcp|noforward|forward drop|station)\b",
-            "runs no AP check on an undeclared host",
+            "runs no AP unit check on an undeclared host",
+        )
+        self.sandbox.write_log("iw_phy", self.fixture("iw-phy-channels-country-de.txt"))
+        self.sandbox.write_log("iw_reg", self.fixture("iw-reg-country-de.txt"))
+        run = self.sandbox.run()
+        self.assert_exit(run, 0, "an allowed channel on an undeclared AP exits 0")
+        self.assert_matches(
+            run,
+            r"ok    ap channel.*channel 149 \(5 GHz, band a\) allowed "
+            r"in regulatory domain DE",
+            "the allowed channel is reported without the profile",
         )
 
     # -- 3 -------------------------------------------------------------

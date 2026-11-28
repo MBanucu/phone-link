@@ -237,6 +237,9 @@ case "$*" in
   "dev wlp110s0 station dump") cat "$LOG/iw_station" 2>/dev/null ;;
   "dev wlp110s0 info") cat "$LOG/iw_info" 2>/dev/null ;;
   "dev wlp110s0 link") cat "$LOG/iw_link" 2>/dev/null ;;
+  "phy") cat "$LOG/iw_phy_dev" 2>/dev/null ;;
+  "phy "*) cat "$LOG/iw_phy" 2>/dev/null ;;
+  "reg get") cat "$LOG/iw_reg" 2>/dev/null ;;
 esac
 """
 
