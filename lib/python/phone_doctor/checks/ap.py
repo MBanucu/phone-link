@@ -105,16 +105,13 @@ def _station(ctx: Context) -> Result:
 
 
 def check(ctx: Context) -> list[Result]:
-    role = ok("ap_role", "ap role", "local (this laptop owns the AP)")
     if not ctx.ap_declarative:
         return [
-            role,
             skip("ap_channel", "ap channel", "phoneLink.ap is off"),
             skip("ap_units", "ap units", "phoneLink.ap is off"),
         ]
 
     return [
-        role,
         _unit(
             ctx,
             "phone-link-ap-dhcp.service",

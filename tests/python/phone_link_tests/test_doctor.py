@@ -123,10 +123,10 @@ class DoctorCase(Case):
             r"wifi_always_requested=1 \(recommended\)",
             "reports the Wi-Fi reconnect globals",
         )
-        self.assert_matches(
+        self.assert_absent(
             run,
-            r"ok    ap role.*local \(this laptop owns the AP\)",
-            "reports the local AP role",
+            r"(?i)ap role|this laptop owns the AP",
+            "prints no leftover ownership claim",
         )
         self.assert_contains(run, "ok    ap dhcp", "checks the AP DHCP unit")
         self.assert_contains(run, "ok    ap noforward", "checks the AP no-forward unit")
@@ -199,6 +199,38 @@ class DoctorCase(Case):
             run,
             r"proxy request.*->",
             "never attempts a proxy request without a target",
+        )
+
+    def test_ap_enable_off_does_not_claim_the_ap(self) -> None:
+        """An undeclared AP prints the skips, not a declaration.
+
+        `phoneLink.ap.enable = false` removes the profile marker, so the
+        report must not keep a line saying this laptop owns the AP: only the
+        AP-off skips belong on that host (#163).
+        """
+        self.sandbox.remove_log("ap-profile")
+        run = self.sandbox.run()
+        self.assert_exit(run, 0, "an undeclared AP is not a failure")
+        self.assert_matches(
+            run,
+            r"skip  ap channel\s+phoneLink\.ap is off",
+            "the channel check says the AP is off",
+        )
+        self.assert_matches(
+            run,
+            r"skip  ap units\s+phoneLink\.ap is off",
+            "the unit checks say the AP is off",
+        )
+        self.assert_absent(
+            run,
+            r"(?i)ap role|this laptop owns the AP|"
+            r"^ok    ap (role|dhcp|noforward|forward drop|channel|station)\b",
+            "never claims the AP is declared",
+        )
+        self.assert_absent(
+            run,
+            r"^ok    ap (dhcp|noforward|forward drop|station)\b",
+            "runs no AP check on an undeclared host",
         )
 
     # -- 3 -------------------------------------------------------------
@@ -442,9 +474,8 @@ class DoctorCase(Case):
                 }
             )
             results = ap.check(ctx)
-            assert len(results) == 6, results
-            assert results[0].cid == "ap_role" and results[0].status.value == "ok", results
-            assert all(r.status.value == "skip" for r in results[1:]), results
+            assert len(results) == 5, results
+            assert all(r.status.value == "skip" for r in results), results
             channel = next(r for r in results if r.cid == "ap_channel")
             assert channel.detail == "iw not installed", channel
             forward = next(r for r in results if r.cid == "ap_noforward_rules")

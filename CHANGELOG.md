@@ -35,6 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shell suite — it stays on `script` because it drives live tooling.
   `docs/checks.md` and `docs/architecture.md` say the same and no longer quote
   the retired 199-assertion doctor figure.
+- `phone-doctor` no longer prints `ap role  local (this laptop owns the AP)`
+  (#163). After #132 there is one AP role, so the line said the same thing on
+  every declared host, and on a host with `phoneLink.ap.enable = false` it read
+  as a declaration before the AP-off skips; the `[ap]` section now prints only
+  those skips. The command's generated description no longer says "AP role".
 - `docs/phone-network.md` and `docs/operations.md` no longer call the
   association drop "still pending" (#162). The 2026-11-26 runs stay as history,
   but `MBanucu/phone-link-proxy#11` is closed — its 30-minute screen-off run
