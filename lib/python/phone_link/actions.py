@@ -117,7 +117,7 @@ SCRIPTS: tuple[Action, ...] = (
         "Doctor",
         "Check every runtime condition of the setup. Read-only.",
         doc=(
-            "check every runtime condition of the setup (forwarding, AP role and "
+            "check every runtime condition of the setup (forwarding, the AP, "
             "link/address, adb, phone link, secrets, proxy, the port the laptop uses "
             "against the phone's listeners, tunnel, tether, internet), the APK a repair "
             "would install, the version the installed app reports and the phone SDK, and "
