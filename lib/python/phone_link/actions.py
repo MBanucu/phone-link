@@ -124,15 +124,13 @@ SCRIPTS: tuple[Action, ...] = (
             "whether the source checkout is newer than the installed flake lock; the "
             "`ap_channel` line checks the configured band/channel against the current "
             "regulatory domain without needing the AP up (ok, or warn naming the country "
-            "and `phoneLink.ap.country`/`iw reg set`/2.4 GHz; skipped when the AP is off "
-            "or external); exit non-zero if a required one is unmet; the adb check "
+            "and `phoneLink.ap.country`/`iw reg set`/2.4 GHz; skipped when the AP is off); "
+            "exit non-zero if a required one is unmet; the adb check "
             "reconnects a phone whose wireless-debugging port changed by reading its "
             "`_adb-tls-connect._tcp` mDNS record, and reports the pinned port first when "
             "the phone answers there; it reports the two Wi-Fi reconnect globals as an "
             "optional line and names `phone-wifi-connect PhoneLink` when the AP is on air "
-            'with no station; with `ap.role = "external"` it reports the external role, '
-            "the laptop's client link and whether the phone holds `proxyHost`, instead of "
-            '"AP is down"; `--analyze` prints one `fail`/`warn` line with a stable '
+            "with no station; `--analyze` prints one `fail`/`warn` line with a stable "
             "problem id for scripts; `--json` prints the whole report as one document, "
             "and `--json-stream` prints `section`, `result` and `done` events as NDJSON, "
             "one flushed line each, sharing `--jobs` so a finished check's result arrives "
@@ -243,10 +241,7 @@ SCRIPTS: tuple[Action, ...] = (
         "phone-ap-up",
         "ap",
         "Bring the access point up",
-        (
-            "Preflight the radio, then activate the phonelink AP profile; with ap.role = "
-            '"external" this only nudges the phone back over USB.'
-        ),
+        "Preflight the radio, then activate the phonelink AP profile.",
         doc=(
             "preflight the radio and the configured channel's regulatory state "
             "(read-only: `iw phy`/`iw reg get`), then `nmcli connection up phonelink`; a "
@@ -254,9 +249,7 @@ SCRIPTS: tuple[Action, ...] = (
             "the country and the fixes, and a failure while the channel is allowed hints "
             "at a stale wpa_supplicant and `systemctl restart NetworkManager`; with "
             "`ap.fallback.enable` either failure makes one 2.4 GHz attempt at "
-            "`ap.fallback.channel`/`channelWidth` instead of leaving no link; with "
-            '`ap.role = "external"` it says the AP is external, runs no `iw`/`nmcli`, and '
-            "only asks the rejoin watchdog to nudge the phone back over USB"
+            "`ap.fallback.channel`/`channelWidth` instead of leaving no link"
         ),
         usage="usage: phone-ap-up",
         module="phone_link.commands.ap",
@@ -267,16 +260,12 @@ SCRIPTS: tuple[Action, ...] = (
         "phone-ap-down",
         "ap",
         "Drop the access point",
-        (
-            "Stop the AP and rejoin the phone's own hotspot; with an external AP nothing "
-            "is stopped."
-        ),
+        "Stop the AP and rejoin the phone's own hotspot.",
         doc=(
             "drop the AP and rejoin the phone's hotspot; `--client` stops the AP and "
             "leaves the radio free for NetworkManager, without joining anything; a "
             "runtime 2.4 GHz fallback is undone while the profile is down, so the next "
-            'up tries 5 GHz again; with `ap.role = "external"` it is a no-op and says '
-            "the external AP stays up"
+            "up tries 5 GHz again"
         ),
         usage="usage: phone-ap-down [--client] [--help]",
         usage_const="USAGE_AP_DOWN",
@@ -295,8 +284,7 @@ SCRIPTS: tuple[Action, ...] = (
         doc=(
             "create the `phonelink` AP profile on 5 GHz channel 149 at 80 MHz from the "
             "root-only `PHONE_AP_PASS` secret (`--refresh` rewrites it after a PSK "
-            'change, `--check` reports); a no-op with `ap.role = "external"` because '
-            "there is no local profile to create"
+            "change, `--check` reports)"
         ),
         usage="usage: phone-ap-create [--refresh] [--check]",
         usage_const="USAGE_AP_CREATE",
@@ -314,7 +302,7 @@ SCRIPTS: tuple[Action, ...] = (
         doc=(
             "delete the `phonelink` AP profile from NetworkManager, bringing it down "
             "first if active (`--check` reports, `--yes` skips the prompt; a declared "
-            'profile returns at the next boot); a no-op with `ap.role = "external"`'
+            "profile returns at the next boot)"
         ),
         usage="usage: phone-ap-delete [--yes] [--check]",
         usage_const="USAGE_AP_DELETE",

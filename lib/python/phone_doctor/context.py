@@ -73,20 +73,6 @@ class Context:
         return int(value) if value.isdigit() else 149
 
     @property
-    def ap_role(self) -> str:
-        """Whether this host owns the AP (`local`) or is only a client of it.
-
-        A typo is treated as `local`: that is the historical behaviour, and the
-        external branch deliberately assumes none of the local units exist.
-        """
-        role = self.get("PHONE_AP_ROLE", "local")
-        return role if role in ("local", "external") else "local"
-
-    @property
-    def ap_external(self) -> bool:
-        return self.ap_role == "external"
-
-    @property
     def ap_declarative(self) -> bool:
         """Whether the module declares the AP (`phoneLink.ap.enable`)."""
         return Path(
@@ -311,11 +297,10 @@ class Context:
 
     @property
     def target_ip(self) -> str:
-        # The phone's address on the AP is the primary host in every topology
-        # where the module owns the link.  With an external AP there is no local
-        # profile to ask, and the hotspot address would be the wrong phone
-        # network; proxyHost is the reservation the setup promises.
-        if self.ap_external or self.profile_exists():
+        # The phone's address on the AP is the primary host while the module
+        # owns the link; without the profile, the hotspot address is the one to
+        # probe.
+        if self.profile_exists():
             return self.proxy_host
         return self.hotspot_ip
 

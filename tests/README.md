@@ -28,7 +28,7 @@ command is usually the first one to run.
 | `phone-ap-down` | the default stops the AP and joins the hotspot; `--client` frees the radio; a failed stop is reported | `bin/phone-ap-down` |
 | `phone-ap-create` | the profile is created link-only with the secret PSK, and only with the module's DHCP/drop units | `bin/phone-ap-create` |
 | `phone-ap-delete` | `--check` is read-only and `--yes` downs then deletes the profile | `bin/phone-ap-delete` |
-| `phone-ap-rejoin` | a missing station is rejoined through adb, with a throttle and an external-role path | `lib/python/phone_link/unit/ap_rejoin.py` |
+| `phone-ap-rejoin` | a missing station is rejoined through adb, with a throttle and a wait for the station | `lib/python/phone_link/unit/ap_rejoin.py` |
 | `phone-ap-failopen` | a dead tunnel drops the hairpin and leaves the AP drop, without rewriting nft twice | `lib/python/phone_link/unit/ap_failopen.py` |
 | `phone-ap-fallback` | the one 2.4 GHz attempt changes only band/channel/width, records the reason, and waits at boot | `lib/python/phone_link/unit/ap_fallback.py` |
 | `phone-ap-regdomain` | channel 149 is passive-only in country 00 and allowed in DE, for the command and the doctor | `lib/python/phone_link/regdomain.py` |

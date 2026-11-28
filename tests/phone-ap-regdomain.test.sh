@@ -107,14 +107,13 @@ else bad "an unreadable domain is unknown, and the fix names the country"
 fi
 
 # 4. The doctor's ap_channel: warn in country 00, ok in DE, skip when the AP
-#    is off or external, and skip when iw is absent. No AP state is involved.
+#    is off, and skip when iw is absent. No AP state is involved.
 stub_cmd iw "$STUBS" <<'EOF'
 case "$*" in
   "dev wlp110s0 info") printf 'Interface wlp110s0\n\twiphy 0\n' ;;
   "phy phy0 channels") cat "$LOG/iw_phy" 2>/dev/null ;;
   "reg get") cat "$LOG/iw_reg" 2>/dev/null ;;
   "dev wlp110s0 station dump") : ;;
-  "dev wlp110s0 link") : ;;
 esac
 EOF
 
@@ -132,11 +131,10 @@ stubs = sys.argv[3]
 marker = log / "ap-profile"
 
 CASES = (
-    ("warn-00", "local", "country-00", "a", "149", True),
-    ("ok-de", "local", "country-de", "a", "149", True),
-    ("ok-bg", "local", "country-00", "bg", "6", True),
-    ("skip-off", "local", "country-00", "a", "149", False),
-    ("skip-external", "external", "country-00", "a", "149", True),
+    ("warn-00", "country-00", "a", "149", True),
+    ("ok-de", "country-de", "a", "149", True),
+    ("ok-bg", "country-00", "bg", "6", True),
+    ("skip-off", "country-00", "a", "149", False),
 )
 
 
@@ -148,7 +146,7 @@ def result(name):
     raise AssertionError(f"no ap_channel in {name}")
 
 
-for name, role, capture, band, channel, enabled in CASES:
+for name, capture, band, channel, enabled in CASES:
     (log / "iw_reg").write_text((fixtures / f"iw-reg-{capture}.txt").read_text())
     (log / "iw_phy").write_text(
         (fixtures / f"iw-phy-channels-{capture}.txt").read_text()
@@ -164,21 +162,21 @@ for name, role, capture, band, channel, enabled in CASES:
             "PHONE_CONFIG_FILE": str(log / "nonexistent"),
             "PHONE_AP_DECLARATIVE": str(marker),
             "PHONE_AP_IF": "wlp110s0",
-            "PHONE_AP_ROLE": role,
             "PHONE_AP_BAND": band,
             "PHONE_AP_CHANNEL": channel,
         }
     )
     result(name)
 
-# No iw in PATH: skip, not warn and not a crash.
+# No iw in PATH: skip, not warn and not a crash.  The AP must be declared,
+# otherwise ap_channel is skipped for the profile being off before iw is read.
+marker.write_text("phonelink\n")
 ctx = Context(
     {
         "PATH": "/nonexistent",
         "PHONE_CONFIG_FILE": str(log / "nonexistent"),
         "PHONE_AP_DECLARATIVE": str(marker),
         "PHONE_AP_IF": "wlp110s0",
-        "PHONE_AP_ROLE": "local",
     }
 )
 result("skip-no-iw")
@@ -203,9 +201,6 @@ grep -q '^ok-bg|ok|channel 6 (2.4 GHz, band bg) allowed' \
   || bad "2.4 GHz is ok in country 00" "$(cat "$LOG/doctor")"
 grep -q '^skip-off|skip|phoneLink.ap is off' "$LOG/doctor" \
   && ok "AP off skips ap_channel" || bad "AP off skips ap_channel" "$(cat "$LOG/doctor")"
-grep -q '^skip-external|skip|external AP' "$LOG/doctor" \
-  && ok "external role skips ap_channel" \
-  || bad "external role skips ap_channel" "$(cat "$LOG/doctor")"
 grep -q '^skip-no-iw|skip|iw not installed' "$LOG/doctor" \
   && ok "missing iw skips ap_channel" \
   || bad "missing iw skips ap_channel" "$(cat "$LOG/doctor")"

@@ -29,9 +29,6 @@ Values come from the environment, exactly as the shell helper read them:
   PHONE_AP_SSID           SSID the phone must join (default PhoneLink)
   PHONE_AP_SECURITY       key management for connect-network (default wpa2)
   PHONE_AP_PASS           PSK; empty skips connect-network (never printed)
-  PHONE_AP_ROLE           "local" (default) or "external"; external checks the
-                          phone over USB instead of a local station dump
-  PHONE_PROXY_HOST        phone's address on the AP, for the external role
   PHONE_AP_REJOIN_STATE   last-run epoch file (default /run/phone-link/ap-rejoin.last)
   PHONE_AP_REJOIN_INTERVAL seconds between actions (default 300)
   PHONE_AP_REJOIN_WAIT    seconds to wait for a station after each action (default 30)
@@ -66,16 +63,6 @@ def station_in_dump(text: str) -> bool:
     start of the output or right after a newline.
     """
     return text.startswith("Station") or "\nStation" in text
-
-
-def link_has_ssid(text: str, ssid: str) -> bool:
-    """True when `iw dev <iface> link` names `ssid`."""
-    return f"SSID: {ssid}" in text
-
-
-def holds_address(text: str, host: str) -> bool:
-    """True when `ip -4 -o addr show` lists `host` with any prefix length."""
-    return bool(host) and f"inet {host}/" in text
 
 
 def parse_epoch(text: str) -> int:
@@ -148,8 +135,6 @@ class Settings:
     ssid: str
     security: str
     psk: str
-    role: str
-    proxy_host: str
     state_file: str
     interval: int
     wait_seconds: int
@@ -167,8 +152,6 @@ class Settings:
             ssid=os.environ.get("PHONE_AP_SSID") or DEFAULT_SSID,
             security=os.environ.get("PHONE_AP_SECURITY") or DEFAULT_SECURITY,
             psk=os.environ.get("PHONE_AP_PASS") or "",
-            role=os.environ.get("PHONE_AP_ROLE") or "local",
-            proxy_host=os.environ.get("PHONE_PROXY_HOST") or "",
             state_file=os.environ.get("PHONE_AP_REJOIN_STATE") or DEFAULT_STATE,
             interval=_integer(
                 os.environ.get("PHONE_AP_REJOIN_INTERVAL") or str(DEFAULT_INTERVAL), 0
@@ -262,25 +245,9 @@ def _write(path: str, text: str) -> None:
 
 
 def _station_present(settings: Settings) -> bool:
-    """The local role's proof: the AP has at least one associated station."""
+    """Whether the AP has at least one associated station."""
     status, output = _capture([settings.iw, "dev", settings.interface, "station dump"])
     return status == 0 and station_in_dump(output)
-
-
-def _linked_to_external_ap(settings: Settings) -> bool:
-    """The external role's first condition: the laptop is on the AP."""
-    status, output = _capture([settings.iw, "dev", settings.interface, "link"])
-    return status == 0 and link_has_ssid(output, settings.ssid)
-
-
-def _phone_associated(settings: Settings) -> bool:
-    """The external role's second condition: the phone holds its reservation."""
-    if not settings.proxy_host:
-        return False
-    status, output = _capture(
-        [settings.adb, "-d", "shell", "ip", "-4", "-o", "addr", "show"]
-    )
-    return status == 0 and holds_address(output, settings.proxy_host)
 
 
 def _usb_present(settings: Settings) -> bool:
@@ -298,29 +265,13 @@ def _sleep(command: str, seconds: str) -> None:
 
 def run(settings: Settings) -> int:
     """One watchdog tick: decide, record the attempt, nudge, then wait."""
-    if settings.role == "external":
-        # Without the laptop's client link the phone may be on its hotspot or
-        # any other network, and a nudge would be acting on a foreign topology.
-        if not _linked_to_external_ap(settings):
-            return 0
-
-        # Never touch a phone that already holds its reservation.
-        if (
-            settings.proxy_host
-            and _usb_present(settings)
-            and _phone_associated(settings)
-        ):
-            return 0
-    else:
-        # `station dump` fails on a missing or down interface; an existing,
-        # beaconing AP with no station succeeds and returns no Station entry.
-        status, dump = _capture(
-            [settings.iw, "dev", settings.interface, "station dump"]
-        )
-        if status != 0:
-            return 0
-        if station_in_dump(dump):
-            return 0
+    # `station dump` fails on a missing or down interface; an existing,
+    # beaconing AP with no station succeeds and returns no Station entry.
+    status, dump = _capture([settings.iw, "dev", settings.interface, "station dump"])
+    if status != 0:
+        return 0
+    if station_in_dump(dump):
+        return 0
 
     now_epoch = _now(settings.date)
     if throttled(_read(settings.state_file), now_epoch, settings.interval):
@@ -336,8 +287,6 @@ def run(settings: Settings) -> int:
     _write(settings.state_file, f"{now_epoch}\n")
 
     def present() -> bool:
-        if settings.role == "external":
-            return _phone_associated(settings)
         return _station_present(settings)
 
     # `cmd wifi connect-network` connects despite the temporary no-internet

@@ -18,7 +18,7 @@ let
   };
 in
 {
-  config = lib.mkIf (cfg.enable && cfg.ap.enable && cfg.ap.role == "local") {
+  config = lib.mkIf (cfg.enable && cfg.ap.enable) {
     # NetworkManager writes the profile to /run at activation.  The PSK is
     # a placeholder in the store and comes from the root-only secrets file
     # through envsubst, so the password is never in a Nix path.
@@ -60,8 +60,6 @@ in
     '';
 
     # Lets the scripts tell a declarative profile from a hand-made one.
-    # The external role has no profile here, and the role in
-    # /etc/phone-link/env is what commands and the doctor read instead.
     environment.etc."phone-link/ap-profile".text = cfg.ap.name;
 
     # The 2.4 GHz fallback script: `phone-ap-up` runs it after a failed
