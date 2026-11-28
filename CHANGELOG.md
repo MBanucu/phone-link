@@ -45,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The AP rejoin and the 2.4 GHz fallback decide in Python now.
+  `lib/phone-ap-rejoin.sh` and `lib/phone-ap-fallback.sh` are gone;
+  `phone_link.unit.ap_rejoin` parses the `iw`/`adb` output, applies the
+  throttle and waits for the station, and `phone_link.unit.ap_fallback` parses
+  `--now`/`--reason`, checks `nmcli` and writes the one-attempt state.
+  `modules/phone-link/derived.nix` keeps every export, PATH list, unit name and
+  timer and only `exec`s the modules, including the executable
+  `/etc/phone-link/ap-fallback.sh` that `phone-ap-up` calls (#116).
 - `phone-tun-toggle` decides in Python now. `lib/phone-tun-toggle.sh` is gone;
   `phone_link.unit.tun_toggle` probes the declared hosts, the default-route
   gateways and the point-to-point peers, and writes the same files with the

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Hermetic tests for lib/phone-ap-fallback.sh: stub nmcli/sleep/date, keep the
-# active connection and the state file in a temporary directory. No radio, no
-# NetworkManager, no root.
+# Hermetic tests for lib/python/phone_link/unit/ap_fallback.py: stub
+# nmcli/sleep/date, keep the active connection and the state file in a
+# temporary directory. No radio, no NetworkManager, no root.
 set -u
 
-BASH_BIN=$(command -v bash)
+PYTHON_BIN=$(command -v python3)
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SCRIPT=$ROOT/lib/phone-ap-fallback.sh
+PYTHON_LIB=$ROOT/lib/python
 
 . "$ROOT/tests/lib/harness.sh"
 suite
@@ -22,7 +22,9 @@ run() {
         PHONE_AP_FALLBACK_WIDTH=${WIDTH:-20} \
         PHONE_AP_FALLBACK_DELAY=${DELAY:-3} \
         PATH=$STUBS:$PATH \
-        "$BASH_BIN" "$SCRIPT" "$@" >"$LOG/out" 2>&1
+        PYTHONPATH=$PYTHON_LIB \
+        PYTHONDONTWRITEBYTECODE=1 \
+        "$PYTHON_BIN" -m phone_link.unit.ap_fallback "$@" >"$LOG/out" 2>&1
 }
 
 reset() {
@@ -97,6 +99,9 @@ if [ -s "$STATE" ] && grep -q 'reason=5 GHz blocked' "$STATE"; then
 else
     bad "the state file records the reason: $(cat "$STATE" 2>/dev/null)"
 fi
+mode=$(stat -c %a "$STATE" 2>/dev/null || true)
+[ "$mode" = 644 ] && ok "the state file is 0644 like the shell redirect" \
+    || bad "the state file is 0644 like the shell redirect (mode ${mode:-missing})"
 if [ ! -s "$LOG/sleep" ]; then ok "--now does not sleep"; else bad "--now does not sleep"; fi
 
 # 3. One attempt per boot: a second run in the same boot refuses.

@@ -212,9 +212,11 @@ let
   '';
 
   # The 2.4 GHz fallback: one attempt per boot when the 5 GHz AP cannot start.
-  # The unit and phone-ap-up run the same script, so there is one state file,
-  # one attempt and one message.  It changes only band, channel and width; the
-  # PSK stays in the profile NetworkManager already has.
+  # The unit and phone-ap-up run the same file, so there is one state file, one
+  # attempt and one message.  The decision lives in Python
+  # (`phone_link.unit.ap_fallback`); this hook only binds the profile and the
+  # paths, then execs it with the caller's arguments.  It changes only band,
+  # channel and width; the PSK stays in the profile NetworkManager has.
   apFallback = pkgs.writeShellScript "phone-link-ap-fallback" ''
     export PHONE_AP_CON=${lib.escapeShellArg cfg.ap.name}
     export PHONE_AP_IF=${lib.escapeShellArg cfg.apInterface}
@@ -230,7 +232,10 @@ let
         config.networking.networkmanager.package
       ]
     }
-    exec ${pkgs.bash}/bin/bash ${../../lib/phone-ap-fallback.sh} "$@"
+    # The same source tree the rejoin hook uses; "$@" keeps --now/--reason and
+    # the no-argument boot form identical.
+    export PYTHONPATH=${../../lib/python}''${PYTHONPATH:+:$PYTHONPATH}
+    exec ${pkgs.python3}/bin/python3 -m phone_link.unit.ap_fallback "$@"
   '';
 
   relay = pkgs.writeShellScript "phone-socks-relay" ''
