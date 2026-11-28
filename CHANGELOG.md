@@ -113,6 +113,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ports instead of looking like data loss. While the service runs, its live
   dump is still the only source; no password is read or printed.
 
+- `phone-proxy-start` now starts a stopped app whose saved proxies survive only
+  in the non-secret index the app writes to `files/state.txt` (#113). A stopped
+  service prints no `saved` lines, so the command used to refuse with "no saved
+  proxy configuration" after a `phone-proxy-stop` that followed a
+  `--replace-signer` restore, even while `phone-proxy-switch --list` still
+  listed the profile. The same dump-else-index rule `--list` uses is now shared,
+  so a bare `START` resumes the configuration the app has stored; a genuinely
+  empty index still names `phone-proxy-setup` and sends nothing.
+
 
 ## [0.20.1] - 2026-11-27
 

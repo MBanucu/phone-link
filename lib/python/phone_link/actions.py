@@ -648,7 +648,8 @@ SCRIPTS: tuple[Action, ...] = (
         "Unlock the phone, open the app and tap Start, then wait for it.",
         doc=(
             "start the proxy through the app's own intent and wait until the service says "
-            "it is listening (`--check` only reports; a fresh install with no saved proxy "
+            "it is listening (`--check` only reports; a stopped app is asked to resume "
+            "from its non-secret saved index, and a fresh install with no saved proxy "
             "says to run `phone-proxy-setup` instead of sending a bare START)"
         ),
         usage="usage: phone-proxy-start [--check]",

@@ -299,7 +299,7 @@ def phone_proxy_start(args: list[str]) -> int:
     if check_only:
         log(f"proxy is not listening ({state or 'stopped'})")
         return 1
-    if not _dump_saved(dump):
+    if not _saved_entries(serial, dump):
         # A fresh install has nothing to start: the bare START asks the app to
         # resume a saved proxy, and with none it answers with no state at all.
         # Point at the command that creates one instead of reporting a failure
@@ -703,6 +703,19 @@ def _service_status(dump: str) -> str:
     return "stopped"
 
 
+def _saved_entries(serial: str, dump: str) -> list[dict]:
+    """The saved proxies, from the live dump or the index when it is stopped.
+
+    A stopped service prints no `saved` lines at all, which is not the same as
+    none being saved: the app's non-secret index answers that case, and reading
+    it is never a reason to start the service just to get its list.
+    """
+    entries = _dump_saved(dump)
+    if not entries and _service_status(dump) == "stopped":
+        entries = _saved_index(_state_text(serial))
+    return entries
+
+
 def _credentials_for(entry: dict) -> tuple[bool, str]:
     """Whether the laptop can authenticate to a saved proxy, and why not.
 
@@ -734,12 +747,7 @@ def _port_source() -> str:
 def _list_payload(serial: str, dump: str, contract_version: int | None) -> dict:
     running = _dump_listeners(dump)
     status = _service_status(dump)
-    entries = _dump_saved(dump)
-    if not entries and status == "stopped":
-        # A stopped service prints no saved lines. The app's non-secret index
-        # is the difference between "nothing is saved" and "nothing can be
-        # read right now"; it is never a reason to start the service.
-        entries = _saved_index(_state_text(serial))
+    entries = _saved_entries(serial, dump)
     saved = []
     for entry in entries:
         offerable, why = _credentials_for(entry)

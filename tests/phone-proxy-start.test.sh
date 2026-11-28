@@ -21,6 +21,7 @@ case $cmd in
   "devices") printf 'List of devices attached\nXPLO2EEA0001541\tdevice\n' ;;
   "shell pm path "*) cat "$LOG/pm" ;;
   "shell dumpsys activity service "*) cat "$LOG/dump" ;;
+  "shell cat "*) cat "$LOG/state" ;;
   "shell am start-foreground-service "*)
     printf '%s\n' "$cmd" >>"$LOG/actions"
     case $cmd in
@@ -44,6 +45,7 @@ run() {
 fresh() {
   printf 'package:/data/app/base.apk\n' >"$LOG/pm"
   : >"$LOG/dump"
+  : >"$LOG/state"
   : >"$LOG/actions"
   rm -f "$LOG/gated"
 }
@@ -84,6 +86,34 @@ grep -q 'phone-proxy-setup' "$LOG/out" \
   || bad "a fresh install points at phone-proxy-setup" "$(cat "$LOG/out")"
 [ -s "$LOG/actions" ] && bad "a fresh install sends no bare START" \
   || ok "a fresh install sends no bare START"
+
+# 3c. A stopped service prints no saved lines, but the app's non-secret index
+#     still names them. The bare START resumes the stored configuration, so it
+#     is exactly what this case needs — not a reason to refuse.
+fresh
+cat >"$LOG/state" <<'STATE'
+auto_start true
+saved_index_version 1
+saved_index_count 1
+saved_index UGhvbmVMaW5r 1081 cHJveHk= 0 1 UGhvbmVMaW5r 0
+STATE
+if run; then ok "a stopped app with a saved index starts"; else bad "a stopped app with a saved index starts" "$(cat "$LOG/out")"; fi
+grep -q 'am start-foreground-service -n org.phonelink.proxy/org.phonelink.proxy.ProxyService -a org.phonelink.proxy.action.START$' \
+  "$LOG/actions" && ok "a stopped app gets the bare START" \
+  || bad "a stopped app gets the bare START" "$(cat "$LOG/actions")"
+grep -q 'proxy started ("laptop" listening' "$LOG/out" && ok "the stopped app reports it started" \
+  || bad "the stopped app reports it started" "$(cat "$LOG/out")"
+
+# 3d. The index is present but empty: that is still nothing to start, and the
+#     message must not turn into a START the app cannot answer.
+fresh
+printf 'saved_index_version 1\nsaved_index_count 0\nsaved_index none\n' >"$LOG/state"
+if run; then bad "an empty index exits 1"; else ok "an empty index exits 1"; fi
+grep -q 'no saved proxy configuration' "$LOG/out" \
+  && ok "an empty index names the missing configuration" \
+  || bad "an empty index names the missing configuration" "$(cat "$LOG/out")"
+[ -s "$LOG/actions" ] && bad "an empty index sends no bare START" \
+  || ok "an empty index sends no bare START"
 
 # 4. Starting something already listening sends nothing.
 fresh
