@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The test documentation now describes the finished Python convergence
+  (#159). `tests/README.md` names the Python module for every ported group and
+  the `python-tests` check, the doctor inventory is the frozen 48 sections and
+  179 assertions, and `tests/hairpin-measure.test.sh` is the one remaining
+  shell suite — it stays on `script` because it drives live tooling.
+  `docs/checks.md` and `docs/architecture.md` say the same and no longer quote
+  the retired 199-assertion doctor figure.
 - `docs/phone-network.md` and `docs/operations.md` no longer call the
   association drop "still pending" (#162). The 2026-11-26 runs stay as history,
   but `MBanucu/phone-link-proxy#11` is closed — its 30-minute screen-off run

@@ -10,58 +10,55 @@ drive real hardware and are never part of `nix flake check`.
 Every shell suite is a `tests/*.test.sh` file. `tests/run` finds them, and the
 flake's `script` check calls the same runner over the same glob, so a shell
 suite outside `tests/*.test.sh` does not run in CI. `tests/run --list` prints
-what a selection would run. The suites already ported live under
-`tests/python/` and run as the `python-tests` check: the doctor and its repair
-path, since #137 the twelve proxy command suites, since #139 the seven adb and
-Wi-Fi suites, since #141 the five repair suites, since #142 the link, GUI,
-registry and net suites, since #143 the five tether and unlock suites, and
-since #138 the nine AP and unit-helper suites. Their sections below say so.
+what a selection would run. `tests/hairpin-measure.test.sh` is the one suite
+that remains in shell, because it drives the live hairpin script. The ported
+suites live under `tests/python/` and run as the `python-tests` check: the
+doctor and its repair path, the twelve proxy command suites, the five repair
+suites, the adb and Wi-Fi suites, the five tether and unlock suites, the link,
+GUI, registry and net suites, and the nine AP and unit-helper suites. Their
+sections below say so.
 
 ## Which suite for this change?
 
 The index below reads as *suite → what it proves → the first file it guards*.
-Start from the file you changed and read across; a suite named after a `bin/`
+Start from the file you changed and read across; a suite that guards a `bin/`
 command is usually the first one to run.
-
-### AP and Wi-Fi
-
-| Suite | Proves | Guards |
-| --- | --- | --- |
-| `phone-wifi-connect` | a saved network is joined with the passphrase the handler expects | `bin/phone-wifi-connect` |
-| `phone-wifi-enable` | the radio is enabled and polled until it reports on | `bin/phone-wifi-enable` |
-| `phone-wifi-forget` | exactly the named saved network is forgotten | `bin/phone-wifi-forget` |
-| `phone-wifi-reconnect` | the two global Wi-Fi settings are checked, applied and read back | `bin/phone-wifi-reconnect` |
-| `phone-usb-tether-check` | host routes and the phone side agree that USB tethering works | `bin/phone-usb-tether-check` |
-| `phone-usb-tether-default` | `svc usb setFunctions` is applied and read back | `bin/phone-usb-tether-default` |
-| `phone-tether-cycle` | an unhealthy tether is disabled, unlocked, restored and verified, or reported | `bin/phone-tether-cycle` |
-| `hairpin-measure` | the live hairpin script's self-test, dry-run plan, read-only check and table | `tests/live/hairpin-measure.sh` |
 
 ### Tunnel
 
+These four suites are Python now, in
+`tests/python/phone_link_tests/test_fix.py` (the `python-tests` check). The
+table names the module, the command in `test_fix.py` it replaces, and what it
+proves.
+
 | Suite | Proves | Guards |
 | --- | --- | --- |
-| `phone-fix-tunnel` | a stopped tunnel is restarted and its state reported | `bin/phone-fix-tunnel` |
-| `phone-fix-forwarding` | `ip_forward` is written and read back | `bin/phone-fix-forwarding` |
-| `phone-fix-internet` | routing, DNS and the per-path fixes are tried in order and reported | `bin/phone-fix-internet` |
-| `phone-fix-mobile-data` | mobile data is enabled and the default route is waited for | `bin/phone-fix-mobile-data` |
+| `test_fix.py` | `phone-fix-tunnel` restarts a stopped tunnel and reports its state | `bin/phone-fix-tunnel` |
+| `test_fix.py` | `phone-fix-forwarding` writes `ip_forward` and reads it back | `bin/phone-fix-forwarding` |
+| `test_fix.py` | `phone-fix-internet` tries routing, DNS and the per-path fixes in order and reports | `bin/phone-fix-internet` |
+| `test_fix.py` | `phone-fix-mobile-data` enables mobile data and waits for the default route | `bin/phone-fix-mobile-data` |
 
 ### Proxy and app
 
+These thirteen suites are Python now, in
+`tests/python/phone_link_tests/test_proxy_*.py` and `test_fix.py` (the
+`python-tests` check). The table names the module and what it proves.
+
 | Suite | Proves | Guards |
 | --- | --- | --- |
-| `phone-proxy-install` | the newest release is fetched by versionCode, cached, checksummed and installed with the exact adb argv | `bin/phone-proxy-install` |
-| `phone-proxy-uninstall` | `--check` never uninstalls and `--yes` sends the uninstall argv | `bin/phone-proxy-uninstall` |
-| `phone-proxy-setup` | the app's intents, dump and LAN address are read, and the listener is requested | `bin/phone-proxy-setup` |
-| `phone-proxy-start` | a stopped proxy is started and the listening state is observed | `bin/phone-proxy-start` |
-| `phone-proxy-stop` | a running proxy is stopped and a proxy that keeps listening fails | `bin/phone-proxy-stop` |
-| `phone-proxy-switch` | a listening port is probed, used, then the old one is dropped after the tunnel restart | `bin/phone-proxy-switch` |
-| `phone-proxy-list` | a stopped service still shows its saved proxies from the app's index, while a live dump wins | `bin/phone-proxy-switch` |
-| `phone-proxy-boot` | grants, the boot receiver and the idle whitelist are checked and applied | `bin/phone-proxy-boot` |
-| `phone-proxy-transfer` | saved proxies export and import over the one-shot adb-forward socket | `bin/phone-proxy-export` |
-| `phone-proxy-contract` | the app's contract version gates export/import, warns on a newer app, and appears in `--list` | `lib/python/phone_link/contract.py` |
-| `phone-proxy-data-clear` | the app's data is cleared only when installed, with `--yes` | `bin/phone-proxy-data-clear` |
-| `phone-proxy-battery-whitelist` | the app is put on the device-idle whitelist, read-only under `--check` | `bin/phone-proxy-battery-whitelist` |
-| `phone-fix-apk` | a stand-in build is copied into the cache and a wrong checksum is rejected | `bin/phone-fix-apk` |
+| `test_proxy_install.py` | the newest release is fetched by versionCode, cached, checksummed and installed with the exact adb argv | `bin/phone-proxy-install` |
+| `test_proxy_uninstall.py` | `--check` never uninstalls and `--yes` sends the uninstall argv | `bin/phone-proxy-uninstall` |
+| `test_proxy_setup.py` | the app's intents, dump and LAN address are read, and the listener is requested | `bin/phone-proxy-setup` |
+| `test_proxy_start.py` | a stopped proxy is started and the listening state is observed | `bin/phone-proxy-start` |
+| `test_proxy_stop.py` | a running proxy is stopped and a proxy that keeps listening fails | `bin/phone-proxy-stop` |
+| `test_proxy_switch.py` | a listening port is probed, used, then the old one is dropped after the tunnel restart | `bin/phone-proxy-switch` |
+| `test_proxy_list.py` | a stopped service still shows its saved proxies from the app's index, while a live dump wins | `bin/phone-proxy-switch` |
+| `test_proxy_boot.py` | grants, the boot receiver and the idle whitelist are checked and applied | `bin/phone-proxy-boot` |
+| `test_proxy_transfer.py` | saved proxies export and import over the one-shot adb-forward socket | `bin/phone-proxy-export`, `bin/phone-proxy-import` |
+| `test_proxy_contract.py` | the app's contract version gates export/import, warns on a newer app, and appears in `--list` | `lib/python/phone_link/contract.py` |
+| `test_proxy_data_clear.py` | the app's data is cleared only when installed, with `--yes` | `bin/phone-proxy-data-clear` |
+| `test_proxy_battery_whitelist.py` | the app is put on the device-idle whitelist, read-only under `--check` | `bin/phone-proxy-battery-whitelist` |
+| `test_fix.py` | `phone-fix-apk` copies a stand-in build into the cache and rejects a wrong checksum | `bin/phone-fix-apk` |
 
 ### Link, GUI, registry and net
 
@@ -132,8 +129,10 @@ These nine suites are Python now, in
 ### Doctor
 
 `phone-doctor` and its repair path run on the Python harness, in
-`tests/python/phone_link_tests` (the `python-tests` check). The table names
-each module and what it proves.
+`tests/python/phone_link_tests` (the `python-tests` check). `test_doctor.py`
+keeps the shell suite's 48 numbered sections, with its own inventory check, and
+the four modules beside it cover context, parallel, stream and fix. The table
+names each module and what it proves.
 
 | Suite | Proves | Guards |
 | --- | --- | --- |
@@ -143,6 +142,17 @@ each module and what it proves.
 | `test_doctor_stream.py` | `--json-stream` flushes section/result/done events, equals `--json`, and forwards `--jobs` | `lib/python/phone_doctor/cli.py` |
 | `test_doctor_fix.py` | the doctor's problems become ordered fixes, and one failed fix does not stop the rest | `bin/phone-doctor-fix` |
 
+### Shell
+
+`tests/hairpin-measure.test.sh` is the one remaining shell suite, and the
+`script` check runs it. It stays in shell because it drives the live hairpin
+script: the plan, the read-only check and the table are the live script's own
+code, not a Python module.
+
+| Suite | Proves | Guards |
+| --- | --- | --- |
+| `hairpin-measure` | the live hairpin script's self-test, dry-run plan, read-only check and table | `tests/live/hairpin-measure.sh` |
+
 ### Module and live
 
 | Target | Proves | Guards |
@@ -151,13 +161,14 @@ each module and what it proves.
 | `tests/live/doctor-fix-proxy.sh` | the doctor's repair against a real phone (sudo, USB tether; not in CI) | `bin/phone-doctor-fix` |
 | `tests/live/hairpin-measure.sh` | the AP hairpin measurement on real hardware (not in CI) | `lib/python/phone_link/unit/ap_failopen.py` |
 
-When a `bin/` script has no suite yet, its sibling suites are the closest model.
-Adding a suite is covered below.
+A new suite goes under `tests/python/phone_link_tests/`, beside the module for
+its command group. Adding a case is covered below; the shell skeleton is only
+for a shell suite an issue justifies, as `hairpin-measure` did.
 
 ## Commands
 
 ```sh
-# Every suite, through the same runner the flake check uses.
+# The remaining shell suite, through the same runner the flake check uses.
 ./tests/run
 
 # Exactly the hairpin suite (the pattern is a glob, so quote it).
@@ -170,9 +181,10 @@ Adding a suite is covered below.
 ./tests/run hairpin-measure --timings
 
 # What a pattern would select, without running it.
-./tests/run --list 'phone-*'
+./tests/run --list 'hairpin-*'
 
-# The cheap set before a push: format, shellcheck, python, module, script.
+# The cheap set before a push: format, shellcheck, python, python-lint,
+# python-tests, module, script.
 bash tests/check.sh fast
 
 # The same build, keeping per-suite times in result-checks/timings.csv and
@@ -239,9 +251,11 @@ Prefer `suite` over `TMP=$(mktemp -d)`: it is where the trap lives. Do not roll
 a local `mktemp`, `trap`, `chmod +x` or `PATH` block; a suite with a genuinely
 unique need may keep a small local addition, not the whole scaffold.
 
-## New suite skeleton
+## New shell suite skeleton
 
-This is under 30 lines to the first assertion. Copy it to
+A new suite is normally a Python module under `tests/python/phone_link_tests/`;
+this skeleton is for the exceptional shell suite that an issue justifies. It is
+under 30 lines to the first assertion. Copy it to
 `tests/phone-example.test.sh` and replace the command and first case. No stub
 is declared until the suite needs one.
 

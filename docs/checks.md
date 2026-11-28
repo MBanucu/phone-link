@@ -12,35 +12,40 @@ Run every target with `nix flake check`; run one with
 | `shellcheck` | `bin/`, `tests/run` and every tracked `*.sh` under `tests/` — the suites, the shared harness, `check-timings.sh`, the live scripts and their settings — are clean at shellcheck warning level |
 | `python` | every module under `lib/python/` compiles without being imported; GTK is not loaded |
 | `python-lint` | `ruff check` and `ruff format --check` over the tree, and `mypy` over `lib/python/` and `tests/python/` with the rule set in `pyproject.toml`; the GUI is checked too, with GTK's missing stubs ignored |
-| `python-tests` | the Python suite under `tests/python/` builds fake `adb`/`curl`/`avahi-browse`/`nmcli` from one harness and runs the doctor's 52 cases and 199 assertions; it replaced `tests/phone-doctor.test.sh` |
+| `python-tests` | every module under `tests/python/` runs against one harness that builds fake `adb`/`curl`/`avahi-browse`/`nmcli`; it covers the doctor and its repair path, the proxy and fix commands, adb and Wi-Fi, tether and unlock, the link, GUI, registry and net suites, and the AP and unit helpers |
 | `format` | `flake.nix`, every `.nix` under `modules/` and `tests/module/` discovered from the directories is nixfmt-clean |
 | `module` | the module generates the expected sing-box config and units (5 s probe, 20 s first run, AP DHCP hole, a DHCP-only AP with no router/DNS option, an nftables forward drop that also works with the firewall off, an opt-in hairpin with one accepted client, a scoped masquerade and DHCP router/DNS, a default-on fail-open watchdog with that hairpin and an explicit off switch, an opt-in AP autoconnect that leaves the profile link-only, an opt-in rejoin watchdog, an optional `cfg80211.ieee80211_regdom` kernel parameter that merges with existing ones, pinned resolver, never started at boot) and defines nothing when disabled |
-| `script` | every `tests/*.test.sh` suite runs hermetically with stub `adb`/`curl`/`avahi-browse`; [architecture](architecture.md#i-want-to) shows how to run one suite |
+| `script` | `tests/hairpin-measure.test.sh`, the one remaining shell suite, runs hermetically with stub `adb`/`curl`/`avahi-browse`; [architecture](architecture.md#i-want-to) shows how to run it |
 
-The `script` check also covers the
-`--json-stream` event order and its reconstruction of the `--json` payload,
-the GUI's stream parser and pending/result/error state machine without GTK,
-`phone-doctor-fix` (dry run, ordered application, an install from the cached
-APK, the manual APK step, manual-only and failed-fix paths) and the fix scripts (ambulance APK, AP
-profile creation from the secret, forwarding, mobile data, tunnel: apply,
-no-op and read-only `--check`). The AP regulatory domain has its own suite:
-captured `iw reg get`/`iw phy` output for `country 00` and `DE`, the shared
-parser, the doctor's `ap_channel` ok/warn/skip cases, and `phone-ap-up` failing
-before any activation when the channel is passive-only.
+The `python-tests` check runs every module under `tests/python/`: the doctor and
+its repair path, the proxy and fix commands, adb and Wi-Fi, tether and unlock,
+the link, GUI, registry and net suites, and the AP and unit helpers. It also
+covers the `--json-stream` event order and its reconstruction of the `--json`
+payload, the GUI's stream parser and pending/result/error state machine without
+GTK, `phone-doctor-fix` and the fix scripts. The AP regulatory domain has its
+own module: captured `iw reg get`/`iw phy` output for `country 00` and `DE`, the
+shared parser, the doctor's `ap_channel` ok/warn/skip cases, and `phone-ap-up`
+failing before any activation when the channel is passive-only.
+
+The `script` check now runs only `hairpin-measure`, because it drives the live
+hairpin script rather than a Python command.
 
 ### The doctor suite runs in Python
 
 `phone-doctor.test.sh` was the pilot for the Python harness
 ([#117](https://github.com/MBanucu/phone-link/issues/117)) and is gone: the
-`python-tests` check runs `tests/python/phone_link_tests/test_doctor.py`, the
-same 52 cases and 199 assertions against the same stubs, and a failure prints
-the command, the exit status and the whole output instead of a bare `grep`.
+`python-tests` check runs `tests/python/phone_link_tests/test_doctor.py` against
+the same stubs, and a failure prints the command, the exit status and the whole
+output instead of a bare `grep`.
 
 It covers `phone-doctor --analyze` (problem ids, AP down and a missing APK,
 warnings-only, no headers or `ok` lines) with the rest of the doctor. The case
-list and its assertion counts are in `test_doctor.py`; `test_case_inventory`
-fails if a case is unmapped or the total drifts from 199. The remaining suites
-stay on the shell runner (`script`) until each has a Python replacement;
+list is the shell suite's frozen 48 numbered sections and 179 assertions;
+`test_case_inventory` fails if a case is unmapped or the total drifts from 179.
+The four modules beside it, `test_doctor_context.py`, `test_doctor_parallel.py`,
+`test_doctor_stream.py` and `test_doctor_fix.py`, cover the rest of the doctor
+and its repair path. `hairpin-measure` is the only suite still on the shell
+runner (`script`), because it drives live tooling rather than a Python command;
 [architecture](architecture.md) has the recipe for adding a case.
 
 ### One entry point
@@ -49,12 +54,12 @@ stay on the shell runner (`script`) until each has a Python replacement;
 none of them.
 
 ```sh
-bash tests/check.sh fast     # format, shellcheck, python, python-lint, module, script
+bash tests/check.sh fast     # format, shellcheck, python, python-lint, python-tests, module, script
 bash tests/check.sh all      # nix flake check, the gate
 bash tests/check.sh --list   # every target, one line each
 ```
 
-`fast` runs the six cheap targets one after another and stops at the first
+`fast` runs the seven cheap targets one after another and stops at the first
 failure, naming it. Any single target also works (`bash tests/check.sh module`),
 and `SYSTEM=` selects another system. CI is unchanged: it still runs
 `nix flake check`.

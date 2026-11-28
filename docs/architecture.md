@@ -31,9 +31,10 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
   `E4`/`E7`/`E9`/`F` plus the GI import exception) and mypy's paths and
   `ignore_missing_imports`, read by the `python-lint` check. The packages are
   imported through `PYTHONPATH`, never installed from a wheel.
-- `tests/` — `*.test.sh` are hermetic (stub `adb`/`curl`/`avahi-browse`) and run
-  from the flake's `script` check; `tests/live/` needs the real phone and is
-  never part of `nix flake check`.
+- `tests/` — `tests/python/phone_link_tests/` holds the ported suites and runs
+  as the `python-tests` check; `tests/hairpin-measure.test.sh` is the one
+  remaining shell suite (it drives live tooling) and runs from `script`;
+  `tests/live/` needs the real phone and is never part of `nix flake check`.
 - `docs/` — this map, `options.md`, `scripts.md`, `commands.md`, `checks.md`,
   `operations.md`, `phone-network.md` (measured behaviour and traps) and
   `hairpin-measure.md` (the live runbook).
@@ -42,12 +43,12 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
 
 | Task | First file | Test to run |
 |---|---|---|
-| Change the tunnel | `modules/phone-link/config/tunnel.nix` (`phone-tun`, `phone-tun-toggle`) and `modules/phone-link/derived.nix` (generated config) | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-tun-toggle.test.sh` |
-| Change the AP profile | `modules/phone-link/config/networkmanager.nix` (`networking.networkmanager.ensureProfiles`); the imperative path is `lib/python/phone_link/commands/ap.py` | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-ap-create.test.sh` |
-| Change the hairpin or fail-open | `modules/phone-link/options/ap.nix` (`ap.uplink`, the `ap.*Rules` values) and `derived.nix` (the rulesets); `modules/phone-link-failopen.nix` + `lib/python/phone_link/unit/ap_failopen.py` for the watchdog | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-ap-failopen.test.sh` |
-| Change or add a command | `lib/python/phone_link/commands/<group>.py`, then one `Action` in `actions.py` (its `module:function`, usage, docs row and flags); `registry_gen --write` writes the shim, `COMMANDS` entry and docs row. Full recipe in [commands](commands.md) | `bash tests/<name>.test.sh`, plus `nix build .#checks.x86_64-linux.registry` |
+| Change the tunnel | `modules/phone-link/config/tunnel.nix` (`phone-tun`, `phone-tun-toggle`) and `modules/phone-link/derived.nix` (generated config) | `nix build .#checks.x86_64-linux.module` and `python3 -m unittest tests.python.phone_link_tests.test_tun_toggle` |
+| Change the AP profile | `modules/phone-link/config/networkmanager.nix` (`networking.networkmanager.ensureProfiles`); the imperative path is `lib/python/phone_link/commands/ap.py` | `nix build .#checks.x86_64-linux.module` and `python3 -m unittest tests.python.phone_link_tests.test_ap_create` |
+| Change the hairpin or fail-open | `modules/phone-link/options/ap.nix` (`ap.uplink`, the `ap.*Rules` values) and `derived.nix` (the rulesets); `modules/phone-link-failopen.nix` + `lib/python/phone_link/unit/ap_failopen.py` for the watchdog | `nix build .#checks.x86_64-linux.module` and `python3 -m unittest tests.python.phone_link_tests.test_ap_failopen` |
+| Change or add a command | `lib/python/phone_link/commands/<group>.py`, then one `Action` in `actions.py` (its `module:function`, usage, docs row and flags); `registry_gen --write` writes the shim, `COMMANDS` entry and docs row. Full recipe in [commands](commands.md) | the module that covers it under `tests/python/phone_link_tests/`, plus `nix build .#checks.x86_64-linux.registry` |
 | Change a module option | `modules/phone-link/options/<group>.nix` (or `options/ap.nix` for `ap.*` and its rulesets); document it in the [options table](options.md) | `nix build .#checks.x86_64-linux.module` |
-| Add or change a test | `tests/python/phone_link_tests/test_<name>.py` for a suite already ported (`test_doctor.py`, the `test_proxy_*.py` modules), otherwise `tests/<name>.test.sh` until it is | the suite itself; then `bash tests/check.sh fast` for the cheap set |
+| Add or change a test | a module under `tests/python/phone_link_tests/`; `test_doctor.py` also needs its `CASES` row and assertion count | the module itself with `python3 -m unittest tests.python.phone_link_tests.test_<name>`; then `bash tests/check.sh fast` for the cheap set |
 | Change the GUI | `lib/python/phone_link_gui/app.py` (pages beside it); argv still comes from `lib/python/phone_link/actions.py` | `nix build .#checks.x86_64-linux.gui` and `.#checks.x86_64-linux.gui-registry` |
 | Change the proxy install | `lib/python/phone_link/commands/install.py` (`phone_proxy_install`); the app itself is `MBanucu/phone-link-proxy` | `python3 -m unittest tests.python.phone_link_tests.test_proxy_install` |
 
@@ -55,20 +56,22 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
 [`shellcheck`](checks.md) guards `bin/` and every `*.sh` under `tests/`,
 [`python`](checks.md) compiles `lib/python/`, and
 [`python-lint`](checks.md) runs ruff and mypy over it against `pyproject.toml`.
-Every suite also
-runs through the `script` check inside `nix flake check`; [checks.md](checks.md)
-has the full table and how to run one target.
+Every ported suite
+runs through the `python-tests` check inside `nix flake check`, and
+`hairpin-measure` through `script`; [checks.md](checks.md) has the full table
+and how to run one target.
 
 ## Add a case to the Python doctor suite
 
-`tests/python/phone_link_tests/test_doctor.py` holds one test method per case
-of the shell suite it replaced. To add a case: write `test_case_NN_*`, use
-`self.sandbox` (the fixtures come from `fixtures.fresh_state`) and the
-`assert_*` helpers on the run it returns, then add a `ShellCase` row to `CASES`
-with the section label and how many assertions it makes. Run one with
+`tests/python/phone_link_tests/test_doctor.py` holds one test method per
+numbered section of the shell suite it replaced. To add a case: write
+`test_case_NN_*`, use `self.sandbox` (the fixtures come from
+`fixtures.fresh_state`) and the `assert_*` helpers on the run it returns, then
+add a `ShellCase` row to `CASES` with the section label and how many assertions
+it makes. Run one with
 `python3 -m unittest discover -s tests/python -t . -k test_case_NN`; the
 `test_case_inventory` case fails if a method has no row, or if the declared
-counts no longer total 199.
+counts no longer total 179.
 
 ## Module layout
 

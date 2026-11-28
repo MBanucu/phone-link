@@ -101,9 +101,10 @@ each one in as its result arrives. Every other command and flag is in
 
 ## Checks
 
-`bash tests/check.sh fast` runs format, shellcheck, python, module and script in
-order before a push. `nix flake check` is the gate, and `bash tests/check.sh all`
-runs exactly that; `bash tests/check.sh --list` names every target.
+`bash tests/check.sh fast` runs format, shellcheck, python, python-lint,
+python-tests, module and script in order before a push. `nix flake check` is
+the gate, and `bash tests/check.sh all` runs exactly that; `bash tests/check.sh
+--list` names every target.
 
 ## Documentation
 
