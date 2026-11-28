@@ -3,8 +3,12 @@
 The AP only carries the link to the phone, so what has to be true is narrow:
 the DHCP-only dnsmasq answers (the profile has no NetworkManager shared
 dnsmasq), the forward drop is installed (nothing may make the AP an uplink),
-and the phone is associated. Everything here is skipped when `phoneLink.ap`
-does not own the profile, because the module's units are not installed then.
+and the phone is associated. Those checks are skipped when `phoneLink.ap` does
+not own the profile, because the module's units are not installed then.
+
+The channel check is the exception: it reads only `iw` and the configured
+band/channel, so it runs on a host without the profile too. Its warning is
+exactly what a user wants before `phone-ap-create`.
 """
 
 from __future__ import annotations
@@ -45,9 +49,11 @@ def _forward_drop(ctx: Context) -> Result:
 def _channel(ctx: Context) -> Result:
     """Whether the configured AP channel is usable in the current domain.
 
-    Independent of the AP: it reads `iw`, not the profile's activation, so it
-    answers the fresh-boot case where nothing is up yet.  The parse is shared
-    with `phone-ap-up`, so the command and the doctor cannot disagree.
+    Independent of the AP profile: it reads `iw` and the configured band,
+    channel and interface, not the profile's activation, so it answers the
+    fresh-boot case where nothing is up yet — and the host that has not run
+    `phone-ap-create`.  The parse is shared with `phone-ap-up`, so the command
+    and the doctor cannot disagree.
     """
     cid = "ap_channel"
     label = "ap channel"
@@ -107,7 +113,7 @@ def _station(ctx: Context) -> Result:
 def check(ctx: Context) -> list[Result]:
     if not ctx.ap_declarative:
         return [
-            skip("ap_channel", "ap channel", "phoneLink.ap is off"),
+            _channel(ctx),
             skip("ap_units", "ap units", "phoneLink.ap is off"),
         ]
 

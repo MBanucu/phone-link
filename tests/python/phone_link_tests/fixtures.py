@@ -17,8 +17,10 @@ import json
 import re
 from typing import Any
 
-from .harness import BASH, Case, Run, Sandbox
+from .harness import BASH, ROOT, Case, Run, Sandbox
 from .stubs import ANSWERS, PROXY_STUBS
+
+FIXTURES = ROOT / "tests" / "fixtures"
 
 DEVICES = (
     "List of devices attached\nXPLO2EEA0001541\tdevice\n192.168.77.232:5555\tdevice\n"
@@ -130,7 +132,14 @@ def fresh_state(sandbox: Sandbox) -> None:
     sandbox.write_log("ap_noforward", "active\n")
     sandbox.write_log("nft", NFT_DROP)
     sandbox.write_log("iw_station", "Station aa:bb:cc:dd:ee:ff (on wlp110s0)\n")
-    sandbox.write_log("iw_info", "ssid PhoneLink\n")
+    sandbox.write_log("iw_info", "Interface wlp110s0\n\twiphy 0\nssid PhoneLink\n")
+    # The healthy host permits the configured 5 GHz channel: DE allows 149, and
+    # the per-phy list agrees.  A case about the regulatory domain overwrites
+    # these with the country-00 fixture.
+    sandbox.write_log(
+        "iw_phy", (FIXTURES / "iw-phy-channels-country-de.txt").read_text()
+    )
+    sandbox.write_log("iw_reg", (FIXTURES / "iw-reg-country-de.txt").read_text())
     sandbox.write_log(
         "iw_link",
         "Connected to aa:bb:cc:dd:ee:ff (on wlp110s0)\n\tSSID: PhoneLink\n",

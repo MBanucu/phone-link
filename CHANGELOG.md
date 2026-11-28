@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `phone-doctor` checks the AP channel even when the AP profile is absent
+  (#173). `ap_channel` was skipped with the unit checks whenever
+  `phoneLink.ap` did not own the profile, contradicting its own docstring; it
+  now runs whenever `iw` is installed, using the configured band, channel and
+  interface, so a profile-less host gets the passive-only/unknown-domain
+  warning before `phone-ap-create`. The unit, forward-drop and station checks
+  stay gated, and a missing `iw` still skips the channel.
 - `phone-doctor` no longer probes the phone's hotspot address when the local
   AP profile is missing (#156). The hotspot was the #38 topology, retired by
   #132/#133; a profile-less host is unconfigured, so `phone_address` and
