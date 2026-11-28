@@ -283,3 +283,342 @@ ANSWERS: dict[str, str] = {
     "curl": CURL,
     "git": GIT,
 }
+
+# -- the proxy command suites ---------------------------------------------
+#
+# The proxy suites need more of adb than the doctor does: install/uninstall,
+# pull, forward, and the app's own `am` intents.  One file-driven fake app is
+# shared by all twelve instead of one answer per suite: the fixtures write
+# `$LOG/dump`, `$LOG/state`, `$LOG/pm` and the markers below, and this answer
+# reacts to an intent the way ProxyService would.  The knobs are the ones the
+# shell suites documented:
+#
+#   ADB_STUB_ABSENT=1    `pm path` answers nothing (the app is not installed)
+#   ADB_STUB_BAD_SIG=1   install fails the way a different signing key does
+#   ADB_STUB_SHELL=FILE  shell calls go to FILE instead of the answers below
+#   $LOG/nothing         `adb forward` gives a port nothing answers on
+#   $LOG/start_fails     an `action.START` changes nothing (a closed SSID gate)
+#   $LOG/boot            compose `dumpsys package` from the boot-suite files
+PROXY_ADB = r"""
+args=("$@")
+if [ "${args[0]:-}" = "-s" ]; then args=("${args[@]:2}"); fi
+line="${args[*]:-}"
+case "${args[0]:-}" in
+  devices)
+    if [ -f "$LOG/devices" ]; then cat "$LOG/devices"; else
+      printf 'List of devices attached\nTESTPHONE\tdevice\n\n'
+    fi
+    ;;
+  connect)
+    printf 'connected to %s\n' "${args[1]:-}"
+    if [ -f "$LOG/connect_ok" ] && [ -f "$LOG/devices" ]; then
+      printf '%s\tdevice\n' "${args[1]:-}" >>"$LOG/devices"
+    fi
+    ;;
+  install | install-multiple)
+    if [ "${ADB_STUB_BAD_SIG:-0}" = 1 ]; then
+      printf 'Performing Streamed Install\n'
+      printf 'Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package org.phonelink.proxy signatures do not match previously installed version; ignoring!]\n'
+      exit 1
+    fi
+    : >"$LOG/installed"
+    printf 'Performing Streamed Install\nSuccess\n'
+    ;;
+  uninstall)
+    printf 'Success\n'
+    rm -f "$LOG/installed" "$LOG/dump" "$LOG/state" "$LOG/running" "$LOG/saved"
+    ;;
+  pull)
+    target=${args[2]:-}
+    if [ -n "$target" ]; then
+      mkdir -p "$target"
+      printf 'apkbytes' >"$target/$(basename "${args[1]:-base.apk}")"
+    fi
+    ;;
+  forward)
+    if [ "${args[1]:-}" = "--remove" ]; then
+      if [ -s "$LOG/server.pid" ]; then
+        kill "$(cat "$LOG/server.pid")" 2>/dev/null || true
+      fi
+      rm -f "$LOG/server.pid"
+      exit 0
+    fi
+    # A phone that answers nothing on the forwarded port: the command must say
+    # to unlock it instead of waiting forever.
+    if [ -f "$LOG/nothing" ]; then
+      printf '54321\n'
+      exit 0
+    fi
+    rm -f "$LOG/local_port"
+    python3 "$LOG/device.py" "$LOG" "$(cat "$LOG/mode" 2>/dev/null)" \
+      </dev/null >/dev/null 2>>"$LOG/python.err" &
+    printf '%s\n' "$!" >"$LOG/server.pid"
+    for _ in $(seq 1 100); do
+      [ -s "$LOG/local_port" ] && break
+      sleep 0.02
+    done
+    cat "$LOG/local_port"
+    ;;
+  shell)
+    if [ -n "${ADB_STUB_SHELL:-}" ] && [ -x "$ADB_STUB_SHELL" ]; then
+      "$ADB_STUB_SHELL" "${args[@]:1}"
+      exit $?
+    fi
+    words=("${args[@]:1}")
+    cmd="${words[*]:-}"
+    case "$cmd" in
+      "pm path "*)
+        if [ "${ADB_STUB_ABSENT:-0}" = 1 ]; then
+          :
+        elif [ -f "$LOG/pm" ]; then
+          cat "$LOG/pm"
+        elif [ -f "$LOG/installed" ]; then
+          printf 'package:/data/app/x/base.apk\n'
+        fi
+        ;;
+      "pm grant "*)
+        perm=${cmd##*android.permission.}
+        mkdir -p "$LOG/grants"
+        printf 'true\n' >"$LOG/grants/$perm"
+        printf '%s\n' "$cmd" >>"$LOG/actions"
+        ;;
+      "pm clear "*)
+        printf 'pm clear %s\n' "${words[2]:-}" >>"$LOG/clear.log"
+        if [ -f "$LOG/installed" ]; then
+          printf 'Success\n'
+          rm -f "$LOG/data"
+        else
+          printf 'Failed\n'
+        fi
+        ;;
+      "dumpsys package "*)
+        if [ -f "$LOG/boot" ]; then
+          printf '    versionCode=1302 minSdk=29 targetSdk=%s\n' \
+            "$(cat "$LOG/target" 2>/dev/null || printf 35)"
+          printf '    versionName=0.13.2\n'
+          printf '    flags=[ HAS_CODE ]\n'
+          if [ -s "$LOG/direct" ]; then
+            printf '    privateFlags=[ %s ]\n' "$(cat "$LOG/direct")"
+          fi
+          for perm in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION \
+            ACCESS_BACKGROUND_LOCATION POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED
+          do
+            [ -f "$LOG/grants/$perm" ] || continue
+            printf '    android.permission.%s: granted=%s\n' \
+              "$perm" "$(cat "$LOG/grants/$perm")"
+          done
+          if [ -s "$LOG/receiver" ]; then
+            printf 'Receiver Resolver Table:\n'
+            printf '  Non-Data Actions:\n'
+            printf '      android.intent.action.LOCKED_BOOT_COMPLETED:\n'
+            printf '        38b0d9 org.phonelink.proxy/.BootReceiver filter edb9a9e\n'
+          fi
+        elif [ -f "$LOG/dumpsys" ]; then
+          cat "$LOG/dumpsys"
+        else
+          printf '        versionName=%s\n' \
+            "$(cat "$LOG/version" 2>/dev/null || printf 1.7.4)"
+        fi
+        ;;
+      "dumpsys deviceidle whitelist")
+        if [ -f "$LOG/whitelisted" ]; then
+          printf 'user,%s,10332\n' \
+            "$(cat "$LOG/wl_pkg" 2>/dev/null || printf org.phonelink.proxy)"
+        else
+          printf 'user,com.example.other,10100\n'
+        fi
+        ;;
+      "cmd deviceidle whitelist +"*)
+        : >"$LOG/whitelisted"
+        printf '%s\n' "$cmd" >>"$LOG/whitelist.log"
+        printf '%s\n' "$cmd" >>"$LOG/actions"
+        ;;
+      "dumpsys activity service "*)
+        if [ -f "$LOG/boot" ]; then
+          [ -f "$LOG/service_silent" ] \
+            || printf '      auto-start  %s\n' \
+              "$(cat "$LOG/auto_start" 2>/dev/null || printf true)"
+        else
+          cat "$LOG/dump" 2>/dev/null || true
+        fi
+        ;;
+      "cat "*state.txt*)
+        if [ -f "$LOG/boot" ]; then
+          if [ ! -f "$LOG/state_silent" ]; then
+            printf 'auto_start %s\n' \
+              "$(cat "$LOG/auto_start" 2>/dev/null || printf true)"
+            cat "$LOG/state_extra" 2>/dev/null || true
+          fi
+        else
+          cat "$LOG/state" 2>/dev/null || true
+        fi
+        ;;
+      "ip -4 -o addr show"*)
+        cat "$LOG/ips" 2>/dev/null || true
+        ;;
+      "getprop ro.build.version.sdk")
+        cat "$LOG/sdk" 2>/dev/null || printf '35\n'
+        ;;
+      "am start-foreground-service "*)
+        printf '%s\n' "$cmd" >>"$LOG/actions"
+        case "$cmd" in
+          *".EXPORT"* | *".IMPORT"*)
+            case "$cmd" in
+              *".EXPORT"*) printf 'export' >"$LOG/mode" ;;
+              *".IMPORT"*) printf 'import' >"$LOG/mode" ;;
+            esac
+            token=$(printf '%s\n' "$cmd" \
+              | sed -n 's/.*--es token \([^ ]*\).*/\1/p')
+            printf '%s' "$token" >"$LOG/token"
+            exit 0
+            ;;
+        esac
+        case "$cmd" in
+          *"action.START"*)
+            # The boot fixer only needs the switch to flip; it re-reads the
+            # service (or the state file) to prove it.
+            if [ -f "$LOG/boot" ]; then
+              printf 'true\n' >"$LOG/auto_start"
+              exit 0
+            fi
+            [ -f "$LOG/start_fails" ] && exit 0
+            port=$(printf '%s\n' "$cmd" \
+              | sed -n 's/.*--ei port \([0-9][0-9]*\).*/\1/p')
+            profile=$(printf '%s\n' "$cmd" \
+              | sed -n 's/.*--es profile \([^ ]*\).*/\1/p')
+            if [ -n "$profile" ]; then
+              port=$(cat "$LOG/saved-$profile" 2>/dev/null || printf '%s' "$port")
+            fi
+            [ -n "$port" ] || port=$(cat "$LOG/saved_port" 2>/dev/null)
+            [ -n "$port" ] || port=1081
+            if [ -f "$LOG/gated" ]; then
+              printf '  state       "laptop" not listening: on another network\n' \
+                >"$LOG/dump"
+              exit 0
+            fi
+            user=$(printf '%s\n' "$cmd" \
+              | sed -n 's/.*--es user \([^ ]*\).*/\1/p')
+            auto=$(printf '%s\n' "$cmd" \
+              | sed -n 's/.*--ez auto_start \([a-z]*\).*/\1/p')
+            max=$(printf '%s\n' "$cmd" \
+              | sed -n 's/.*--ei max_connections \([0-9][0-9]*\).*/\1/p')
+            [ -n "$auto" ] || auto=true
+            if printf '%s\n' "$cmd" | grep -q 'anonymous true'; then
+              who="no authentication"
+            else
+              who="user $user"
+            fi
+            {
+              cat "$LOG/dump" 2>/dev/null | grep -e 'contract_version' || true
+              printf '  state       "laptop" listening on 0.0.0.0:%s · 0 clients\n' "$port"
+              printf '  running     port %s · ↓ 0 B · ↑ 0 B · 0 clients\n' "$port"
+              printf '  using       port %s · SSID PhoneLink · %s\n' "$port" "$who"
+              if [ -n "$max" ]; then
+                printf '  max_connections %s\n' "$max"
+              fi
+              printf '  auto-start  %s\n' "$auto"
+            } >"$LOG/dump.new"
+            mv "$LOG/dump.new" "$LOG/dump"
+            printf 'listening on 0.0.0.0:%s · 0 clients' "$port" >"$LOG/state"
+            ;;
+          *"action.STOP"*)
+            [ -f "$LOG/boot" ] && exit 0
+            port=$(printf '%s\n' "$cmd" \
+              | sed -n 's/.*--ei port \([0-9][0-9]*\).*/\1/p')
+            if [ -z "$port" ]; then
+              : >"$LOG/dump"
+              : >"$LOG/state"
+            else
+              grep -v -e "port $port ·" "$LOG/dump" >"$LOG/dump.new" 2>/dev/null \
+                || true
+              mv "$LOG/dump.new" "$LOG/dump"
+              if grep -q -e "port $port" "$LOG/state" 2>/dev/null; then
+                : >"$LOG/state"
+              fi
+            fi
+            ;;
+        esac
+        ;;
+      "cmd package uninstall "*)
+        printf 'Success\n'
+        rm -f "$LOG/installed" "$LOG/dump" "$LOG/state"
+        ;;
+    esac
+    ;;
+esac
+"""
+
+PROXY_CURL = r"""
+if [ -f "$LOG/track_curl" ]; then
+  printf 'curl %s\n' "$*" >>"$LOG/actions"
+fi
+case "$*" in
+  *--socks5-hostname*)
+    if [ -f "$LOG/code" ]; then cat "$LOG/code"
+    elif [ -f "$LOG/http_code" ]; then cat "$LOG/http_code"
+    else printf '200'
+    fi
+    ;;
+  *api/v1*) cat "$LOG/fdroid_json" ;;
+  *api.github.com* | *releases/latest* | *releases/tags/*)
+    cat "$LOG/release_json"
+    ;;
+  *.sha256)
+    if [ "${CURL_STUB_BAD_SUM:-0}" = 1 ]; then
+      printf '%s  phone-link-proxy-0.1.0.apk\n' \
+        "0000000000000000000000000000000000000000000000000000000000000000"
+    else
+      printf '%s  phone-link-proxy-0.1.0.apk\n' \
+        "ecd01b508f94a66f66eace42feeb8f9d3fc24cd7a649be17f9df1a5084f105f9"
+    fi
+    ;;
+  *)
+    out=""
+    prev=""
+    for a in "$@"; do
+      [ "$prev" = "-o" ] && out=$a
+      prev=$a
+    done
+    [ -n "$out" ] && printf 'apkbytes' >"$out"
+    ;;
+esac
+"""
+
+PROXY_SYSTEMCTL = r"""
+case "${1:-}" in
+  is-active)
+    case "${2:-}" in
+      phone-tun.service) cat "$LOG/tun" 2>/dev/null ;;
+      phone-socks-relay.service) cat "$LOG/relay" 2>/dev/null ;;
+      *) printf 'inactive\n' ;;
+    esac
+    ;;
+  restart) printf 'systemctl restart %s\n' "${2:-}" >>"$LOG/actions" ;;
+esac
+"""
+
+PROXY_ID = r"""
+printf '0\n'
+"""
+
+PROXY_SUDO = r"""
+exec "$@"
+"""
+
+PROXY_TIMEOUT = r"""
+exit 1
+"""
+
+PROXY_AVAHI = r"""
+cat "$LOG/avahi"
+"""
+
+PROXY_STUBS: dict[str, str] = {
+    "adb": PROXY_ADB,
+    "avahi-browse": PROXY_AVAHI,
+    "curl": PROXY_CURL,
+    "id": PROXY_ID,
+    "sudo": PROXY_SUDO,
+    "systemctl": PROXY_SYSTEMCTL,
+    "timeout": PROXY_TIMEOUT,
+}
