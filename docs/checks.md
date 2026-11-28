@@ -114,6 +114,7 @@ reinstalls and reconfigures the app on exit if the repair failed.
 
 ```sh
 sudo tests/live/doctor-fix-proxy.sh
+tests/live/doctor-fix-proxy.sh --help   # usage, no root
 ```
 
 `tests/live/proxy-app.sh` — the app's own end-to-end run — lives in the app's

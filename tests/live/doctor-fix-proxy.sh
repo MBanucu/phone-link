@@ -67,6 +67,34 @@ bad() {
 }
 step() { printf '\n== %s\n' "$*"; }
 
+usage() {
+  cat <<'USAGE'
+usage: sudo tests/live/doctor-fix-proxy.sh
+       tests/live/doctor-fix-proxy.sh -h | --help
+
+Break the laptop AP and uninstall the test proxy app, then require
+phone-doctor-fix to restore both from the parked test build. It runs as
+org.phonelink.proxy.test (port 18080), so the daily app keeps its saved proxies.
+
+Needs the phone, root, a USB tether and an adb route that is not on the AP this
+test drops. Nothing is downloaded: the APK comes from PHONE_PROXY_APK or a build
+of PHONE_PROXY_APP (default: the sibling phone-link-proxy checkout).
+
+  -h, --help  this text
+USAGE
+}
+
+# Before the root guard: asking what a destructive harness does must work as the
+# normal user, without sudo.
+for arg in "$@"; do
+  case $arg in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+  esac
+done
+
 if [ "$(id -u)" -ne 0 ]; then
   printf 'run this with sudo: it reads %s and changes the AP\n' "$PHONE_SECRETS" >&2
   exit 2
