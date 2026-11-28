@@ -197,6 +197,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behaves exactly as before; an external AP can still be used manually by
   leaving `phoneLink.ap` off.
 
+### Security
+
+- The SOCKS password no longer travels in curl's argv (#178). `--via socks`
+  built `--socks5-hostname user:pass@host:port`, so for the duration of every
+  request `ps`, `/proc/<pid>/cmdline` and any process accounting on the laptop
+  showed the proxy password. A new `phone_link.curl_socks` helper keeps the
+  plain `--socks5-hostname host:port` on the command line and sends
+  `proxy-user = "user:pass"` on stdin through `curl --config -`; `phone-proxy-*`,
+  `phone-doctor` and the live harness all use it. The credential is passed raw,
+  as configured: curl decoded the URL-encoded address form today, and
+  `proxy-user` does not, so the same unquoted values preserve the semantics.
+  A missing password still fails closed, and a hermetic test records the stub
+  curl's argv, stdin and environment to prove the password is only on stdin.
+
 ## [0.20.2] - 2026-11-28
 
 ### Added

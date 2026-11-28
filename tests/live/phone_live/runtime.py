@@ -49,12 +49,25 @@ class Runtime:
 
     @staticmethod
     def _run(
-        argv: Sequence[str], *, timeout: float = 120.0
+        argv: Sequence[str],
+        *,
+        timeout: float = 120.0,
+        stdin: str | None = None,
     ) -> subprocess.CompletedProcess[str] | None:
         try:
+            if stdin is None:
+                return subprocess.run(
+                    list(argv),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=timeout,
+                    check=False,
+                )
             return subprocess.run(
                 list(argv),
-                stdin=subprocess.DEVNULL,
+                input=stdin,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 text=True,
@@ -64,16 +77,20 @@ class Runtime:
         except (OSError, subprocess.TimeoutExpired):
             return None
 
-    def capture(self, argv: Sequence[str], *, timeout: float = 120.0) -> str:
-        done = self._run(argv, timeout=timeout)
+    def capture(
+        self, argv: Sequence[str], *, timeout: float = 120.0, stdin: str | None = None
+    ) -> str:
+        done = self._run(argv, timeout=timeout, stdin=stdin)
         return done.stdout.rstrip("\n") if done is not None else ""
 
     def status(self, argv: Sequence[str], *, timeout: float = 120.0) -> int:
         done = self._run(argv, timeout=timeout)
         return done.returncode if done is not None else 127
 
-    def both(self, argv: Sequence[str], *, timeout: float = 120.0) -> tuple[int, str]:
-        done = self._run(argv, timeout=timeout)
+    def both(
+        self, argv: Sequence[str], *, timeout: float = 120.0, stdin: str | None = None
+    ) -> tuple[int, str]:
+        done = self._run(argv, timeout=timeout, stdin=stdin)
         if done is None:
             return 127, ""
         return done.returncode, done.stdout.rstrip("\n")

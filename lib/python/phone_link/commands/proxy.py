@@ -22,9 +22,8 @@ import socket
 import sys
 import tempfile
 import time
-import urllib.parse
 
-from .. import boot, contract, phone, settings
+from .. import boot, contract, curl_socks, phone, settings
 from ..shell import capture, die, log, must, status
 from .common import _only_help, _serial, _shell
 
@@ -363,11 +362,7 @@ def _request(address: str, port: str, user: str, password: str) -> str:
     anonymous saved proxy does: the credentials are left off rather than sent
     as empty ones.
     """
-    proxy = f"{address}:{port}"
-    if user or password:
-        credentials = urllib.parse.quote(user, safe="")
-        secret = urllib.parse.quote(password, safe="")
-        proxy = f"{credentials}:{secret}@{proxy}"
+    proxy = curl_socks.socks(address, port, user, password)
     code = capture(
         [
             "curl",
@@ -375,8 +370,7 @@ def _request(address: str, port: str, user: str, password: str) -> str:
             "-s",
             "-m",
             "20",
-            "--socks5-hostname",
-            proxy,
+            *proxy.argv,
             "-o",
             "/dev/null",
             "-w",
@@ -384,6 +378,7 @@ def _request(address: str, port: str, user: str, password: str) -> str:
             "https://example.com",
         ],
         timeout=30,
+        stdin=proxy.stdin,
     ).strip()
     return code or "000"
 

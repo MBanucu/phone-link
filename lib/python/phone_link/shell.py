@@ -81,25 +81,44 @@ def run_text(
     return status_code, output
 
 
-def capture(argv: Sequence[str], *, timeout: float = DEFAULT_TIMEOUT) -> str:
+def capture(
+    argv: Sequence[str],
+    *,
+    timeout: float = DEFAULT_TIMEOUT,
+    stdin: str | None = None,
+) -> str:
     """Run a command and return its stdout, without its trailing newline.
 
     A missing binary, a timeout or a non-zero exit yields "" rather than an
     error: the callers treat an empty answer as "did not report", exactly like
     `$(cmd 2>/dev/null || true)`.
+
+    ``stdin`` writes that text to the child's standard input instead of
+    ``/dev/null``; curl's ``--config -`` reads its credential that way.
     """
     output = ""
     for attempt in _attempts(argv):
         try:
-            done = subprocess.run(
-                list(attempt),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                text=True,
-                timeout=timeout,
-                check=False,
-            )
+            if stdin is None:
+                done = subprocess.run(
+                    list(attempt),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=timeout,
+                    check=False,
+                )
+            else:
+                done = subprocess.run(
+                    list(attempt),
+                    input=stdin,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=timeout,
+                    check=False,
+                )
         except (OSError, subprocess.TimeoutExpired):
             return ""
         output = done.stdout.rstrip("\n")

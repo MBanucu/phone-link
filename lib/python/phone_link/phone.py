@@ -10,9 +10,8 @@ from __future__ import annotations
 
 import glob
 import os
-import urllib.parse
 
-from . import adb, settings
+from . import adb, curl_socks, settings
 from .shell import capture, die, log, status
 
 # The two Android globals this phone needs to rejoin after a long AP outage.
@@ -228,8 +227,7 @@ def proxy_check(ip: str) -> bool:
     if not tcp_open(ip, 3, port):
         log(f"{ip}:{port} closed")
         return False
-    credentials = urllib.parse.quote(settings.PHONE_PROXY_USER, safe="")
-    secret = urllib.parse.quote(password, safe="")
+    proxy = curl_socks.socks(ip, port, settings.PHONE_PROXY_USER, password)
     code = capture(
         [
             "curl",
@@ -237,8 +235,7 @@ def proxy_check(ip: str) -> bool:
             "-s",
             "-m",
             "20",
-            "--socks5-hostname",
-            f"{credentials}:{secret}@{ip}:{port}",
+            *proxy.argv,
             "-o",
             "/dev/null",
             "-w",
@@ -246,6 +243,7 @@ def proxy_check(ip: str) -> bool:
             "https://example.com",
         ],
         timeout=30,
+        stdin=proxy.stdin,
     )
     log(f"{ip}:{port} -> https://example.com = {code or '000'}")
     return code == "200"

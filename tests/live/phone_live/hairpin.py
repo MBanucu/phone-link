@@ -25,6 +25,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
+from phone_link import curl_socks
+
 from . import parse
 from .evidence import Evidence, compare as compare_table
 from .runtime import LiveError, Runtime, proxy_password
@@ -788,31 +790,26 @@ Unavailable today (not measured, not guessed):
                 else "%{http_code} %{time_total}"
             ),
         ]
+        stdin: str | None = None
         if self.s.via == "socks":
             password = proxy_password(self.s)
             if password is None:
                 return None
-            command += [
-                "--socks5-hostname",
-                f"{self.s.proxy_user}:{password}@{self.s.proxy_host}:"
-                f"{self.s.proxy_port}",
-            ]
-        command.append(url)
-        try:
-            done = subprocess.run(
-                command,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-                text=True,
-                timeout=int(maximum) + 20,
-                check=False,
+            proxy = curl_socks.socks(
+                self.s.proxy_host,
+                self.s.proxy_port,
+                self.s.proxy_user,
+                password,
             )
-        except (OSError, subprocess.TimeoutExpired):
+            command += list(proxy.argv)
+            stdin = proxy.stdin
+        command.append(url)
+        code, output = self.runtime.both(
+            command, timeout=int(maximum) + 20, stdin=stdin
+        )
+        if code != 0:
             return None
-        if done.returncode != 0:
-            return None
-        return done.stdout.strip()
+        return output.strip()
 
     def measure_laptop_soak(self) -> None:
         evidence = self.evidence
