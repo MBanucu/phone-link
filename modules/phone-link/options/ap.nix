@@ -1,5 +1,5 @@
-# Access-point options: the local AP profile, the external-AP role, the
-# link-only forward policy and the DHCP hole.
+# Access-point options: the local AP profile, the link-only forward policy and
+# the DHCP hole.
 {
   config,
   lib,
@@ -21,35 +21,10 @@ in
     apInterface = lib.mkOption {
       type = lib.types.str;
       default = "wlp110s0";
-      description = ''
-        Wireless interface used for the laptop access point, or as the client
-        interface when `phoneLink.ap.role = "external"`.
-      '';
+      description = "Wireless interface used for the laptop access point.";
     };
 
     ap = {
-      role = lib.mkOption {
-        type = lib.types.enum [
-          "local"
-          "external"
-        ];
-        default = "local";
-        description = ''
-          Who owns the access point.  `"local"` is the laptop AP this module
-          declares, with its DHCP server, forward drop and firewall hole.
-          `"external"` means an always-on AP outside this host (OpenWrt, a
-          travel router, a Pi): the module creates no profile, DHCP unit,
-          nftables rules or AP firewall hole, and `phone-ap-up` / `phone-ap-down`
-          do not touch the radio.  The laptop joins the external AP as a
-          client; `apInterface` is that client interface, `ap.ssid` is the
-          external SSID the rejoin watchdog nudges the phone back to, and
-          `proxyHost` must be the DHCP reservation for the phone.  The AP must
-          stay link-only: no NAT, no DHCP router or DNS option, no uplink and
-          no forwarding.  `ap.uplink` may not be `"tunnel"` in this role.
-          See docs/ap-topology.md.
-        '';
-      };
-
       enable = lib.mkEnableOption "the declarative PhoneLink access-point profile";
 
       name = lib.mkOption {
@@ -61,10 +36,7 @@ in
       ssid = lib.mkOption {
         type = lib.types.str;
         default = "PhoneLink";
-        description = ''
-          SSID of the laptop access point.  With `role = "external"` it is the
-          external AP's SSID the rejoin watchdog nudges the phone back to.
-        '';
+        description = "SSID of the laptop access point.";
       };
 
       autoconnect = lib.mkOption {
@@ -74,7 +46,7 @@ in
           Let NetworkManager activate the AP at boot.  Off by default, so the
           profile stays down until `phone-ap-up` runs.  Turning it on reserves
           the radio for the AP; a 5 GHz activation that fails then leaves no
-          link at all (see #7).  Ignored with `role = "external"`.
+          link at all (see #7).
         '';
       };
 
@@ -89,9 +61,8 @@ in
           (about 10 minutes) and then rejoins on its own (issues #33 and #36).
           The watchdog runs over USB adb only, is throttled to one attempt
           every five minutes, and does nothing while any station is
-          associated.  Requires `phoneLink.ap.enable` in the local role; with
-          `role = "external"` it runs on its own and checks the phone over USB
-          instead of a station dump.  With no USB the watchdog does nothing;
+          associated.  Requires `phoneLink.ap.enable`.  With no USB the
+          watchdog does nothing;
           the phone returns when the temporary disable expires or when someone
           re-selects the network on the phone.
         '';
@@ -145,8 +116,7 @@ in
             instead of failing.  It is an availability trade, not a throughput
             gain: 2.4 GHz is limited to 40 MHz and is slower.  One attempt per
             boot; the declared 5 GHz profile is unchanged, so the next boot (or
-            `phone-ap-down`) retries 5 GHz first.  Requires `ap.band = "a"` and
-            the local role.
+            `phone-ap-down`) retries 5 GHz first.  Requires `ap.band = "a"`.
           '';
         };
 

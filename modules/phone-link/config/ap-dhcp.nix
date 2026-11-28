@@ -16,7 +16,7 @@ let
   };
 in
 {
-  config = lib.mkIf (cfg.enable && cfg.ap.enable && cfg.ap.role == "local") {
+  config = lib.mkIf (cfg.enable && cfg.ap.enable) {
     # DHCP only: this replaces NetworkManager's shared dnsmasq, which
     # also sent a router and DNS option and installed NAT.  It reads the
     # same root-only drop-in directory NetworkManager used, so a

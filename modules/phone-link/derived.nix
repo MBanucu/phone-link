@@ -45,7 +45,6 @@ let
   # file, then their built-in defaults, so a one-off PHONE_* override still
   # works and a non-default phoneLink deployment needs no repeated exports.
   moduleEnv = ''
-    PHONE_AP_ROLE=${lib.escapeShellArg cfg.ap.role}
     PHONE_AP_IF=${lib.escapeShellArg cfg.apInterface}
     PHONE_AP_CON=${lib.escapeShellArg cfg.ap.name}
     PHONE_AP_SSID=${lib.escapeShellArg cfg.ap.ssid}
@@ -184,17 +183,13 @@ let
   # restarts.  This re-asserts the association over USB adb instead of making
   # the AP answer the connectivity probe, which would route the phone's traffic
   # through the link-only AP.  The decision lives in Python
-  # (`phone_link.unit.ap_rejoin`); this hook only binds the role, the SSID and
-  # the paths and puts the binaries on PATH.  The throttle state lives under
-  # /run and is therefore reset by a reboot, where the AP profile is fresh.
+  # (`phone_link.unit.ap_rejoin`); this hook only binds the SSID and the paths
+  # and puts the binaries on PATH.  The throttle state lives under /run and is
+  # therefore reset by a reboot, where the AP profile is fresh.
   rejoin = pkgs.writeShellScript "phone-link-ap-rejoin" ''
-    export PHONE_AP_ROLE=${lib.escapeShellArg cfg.ap.role}
     export PHONE_AP_IF=${lib.escapeShellArg cfg.apInterface}
     export PHONE_AP_SSID=${lib.escapeShellArg cfg.ap.ssid}
     export PHONE_AP_SECURITY=wpa2
-    # The external role checks the phone over USB instead of a local station
-    # dump, so it needs the address the phone holds on the foreign AP.
-    export PHONE_PROXY_HOST=${lib.escapeShellArg cfg.proxyHost}
     export PHONE_AP_REJOIN_STATE=${lib.escapeShellArg "${runtimeDir}/ap-rejoin.last"}
     export PATH=${
       lib.makeBinPath [

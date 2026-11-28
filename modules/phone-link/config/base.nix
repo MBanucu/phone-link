@@ -31,14 +31,6 @@ in
       message = "phoneLink.ap.fallback.enable requires phoneLink.ap.band = \"a\"; a 2.4 GHz AP cannot fall back to 2.4 GHz";
     }
     {
-      assertion = !cfg.ap.fallback.enable || cfg.ap.role == "local";
-      message = "phoneLink.ap.fallback.enable requires phoneLink.ap.role = \"local\"; an external AP has no local profile to fall back from";
-    }
-    {
-      assertion = cfg.ap.role == "local" || cfg.ap.uplink == "none";
-      message = "phoneLink.ap.role = \"external\" requires phoneLink.ap.uplink = \"none\"";
-    }
-    {
       assertion = cfg.ap.uplink == "none" || cfg.ap.enable;
       message = "phoneLink.ap.uplink = \"tunnel\" requires phoneLink.ap.enable = true";
     }

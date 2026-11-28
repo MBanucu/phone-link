@@ -18,7 +18,7 @@ let
 in
 {
   config = lib.mkMerge [
-    (lib.mkIf (cfg.enable && cfg.ap.enable && cfg.ap.role == "local") {
+    (lib.mkIf (cfg.enable && cfg.ap.enable) {
       # The AP's own nftables table, not `firewall.extraForwardRules`:
       # that option only exists while the NixOS firewall is enabled, and
       # this policy has to hold either way.  priority -10 runs before the
@@ -39,7 +39,7 @@ in
       };
     })
 
-    (lib.mkIf (cfg.enable && cfg.openApFirewall && cfg.ap.role == "local") {
+    (lib.mkIf (cfg.enable && cfg.openApFirewall) {
       networking.firewall.interfaces.${cfg.apInterface} = {
         allowedUDPPorts = [ 67 ];
       };

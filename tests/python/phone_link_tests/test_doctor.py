@@ -46,9 +46,6 @@ CASES: tuple[ShellCase, ...] = (
     ShellCase("10c2", "test_case_10c2_module_nft_path", 5),
     ShellCase("10d", "test_case_10d_no_station", 3),
     ShellCase("10d2", "test_case_10d2_hint_needs_ssid", 3),
-    ShellCase("10d3", "test_case_10d3_external_role", 6),
-    ShellCase("10d4", "test_case_10d4_external_phone_away", 4),
-    ShellCase("10d5", "test_case_10d5_external_no_link", 5),
     ShellCase("10e", "test_case_10e_missing_tools", 1),
     ShellCase("11", "test_case_11_doze_allowlist", 3),
     ShellCase("12", "test_case_12_auto_start_off", 2),
@@ -82,7 +79,7 @@ CASES: tuple[ShellCase, ...] = (
     ShellCase("release", "test_case_99_release", 2),
 )
 
-SHELL_ASSERTIONS = 199
+SHELL_ASSERTIONS = 184
 
 
 class DoctorCase(Case):
@@ -414,123 +411,6 @@ class DoctorCase(Case):
             run,
             r"phone-wifi-connect PhoneLink",
             "does not print the hint when the AP is down",
-        )
-
-    # -- 10d3 ----------------------------------------------------------
-    def test_case_10d3_external_role(self) -> None:
-        self.sandbox.remove_log("ap-profile")
-        self.sandbox.touch_log("nmcli_cons")
-        self.sandbox.write_log("ap_addr", "wlp110s0 UP 192.168.50.20/24\n")
-        self.sandbox.write_log(
-            "iw_link",
-            "Connected to aa:bb:cc:dd:ee:ff (on wlp110s0)\n\tSSID: PhoneLink\n",
-        )
-        self.sandbox.write_log(
-            "ips",
-            "2: wlan0    inet 192.168.50.20/24 brd 192.168.50.255 scope global wlan0\n",
-        )
-        run = self.sandbox.run(
-            env={
-                "PHONE_AP_ROLE": "external",
-                "PHONE_PROXY_HOST": "192.168.50.20",
-            }
-        )
-        self.assert_exit(run, 0, "external role exits 0 without a local AP profile")
-        self.assert_matches(
-            run,
-            r"ok    ap role.*external \(another host owns the AP; "
-            r"the laptop is a client\)",
-            "reports the external role",
-        )
-        self.assert_matches(
-            run,
-            r"ok    external ap link.*client of PhoneLink on wlp110s0",
-            "reports the laptop's external AP link",
-        )
-        self.assert_matches(
-            run,
-            r"ok    ap station.*phone 192.168.50.20 on PhoneLink",
-            "reports the phone on the external AP",
-        )
-        self.assert_absent(
-            run,
-            r"FAIL  ap address|FAIL  ap profile|phoneLink\.ap is off",
-            "does not require the local AP in external role",
-        )
-        self.assert_matches(
-            run,
-            r"proxy request.*192.168.50.20:1080 -> 200",
-            "probes the reservation instead of the hotspot",
-        )
-
-    # -- 10d4 ----------------------------------------------------------
-    def test_case_10d4_external_phone_away(self) -> None:
-        self.sandbox.remove_log("ap-profile")
-        self.sandbox.touch_log("nmcli_cons")
-        self.sandbox.write_log("ap_addr", "wlp110s0 UP 192.168.50.20/24\n")
-        self.sandbox.write_log(
-            "iw_link",
-            "Connected to aa:bb:cc:dd:ee:ff (on wlp110s0)\n\tSSID: PhoneLink\n",
-        )
-        self.sandbox.write_log("ips", fixtures.RNDIS)
-        run = self.sandbox.run(
-            env={
-                "PHONE_AP_ROLE": "external",
-                "PHONE_PROXY_HOST": "192.168.50.20",
-            }
-        )
-        self.assert_exit(run, 1, "a missing external association is a required failure")
-        self.assert_matches(
-            run,
-            r"warn  ap station.*phone 192.168.50.20 is not on PhoneLink.*"
-            r"phone-wifi-connect PhoneLink",
-            "names the missing external association and the command",
-        )
-        self.assert_matches(
-            run,
-            r"FAIL  phone address.*192.168.50.20 not on the phone",
-            "the phone address check agrees the reservation is absent",
-        )
-        self.assert_absent(
-            run,
-            r"FAIL  ap station|AP down",
-            "does not blame the external AP",
-        )
-
-    # -- 10d5 ----------------------------------------------------------
-    def test_case_10d5_external_no_link(self) -> None:
-        self.sandbox.remove_log("ap-profile")
-        self.sandbox.touch_log("nmcli_cons")
-        self.sandbox.touch_log("ap_addr")
-        self.sandbox.write_log("iw_link", "Not connected.\n")
-        self.sandbox.write_log(
-            "ips",
-            "2: wlan0    inet 192.168.50.20/24 brd 192.168.50.255 scope global wlan0\n",
-        )
-        run = self.sandbox.run(
-            env={
-                "PHONE_AP_ROLE": "external",
-                "PHONE_PROXY_HOST": "192.168.50.20",
-            }
-        )
-        self.assert_exit(run, 0, "a missing external AP link is not a required failure")
-        self.assert_matches(
-            run, r"ok    ap role.*external", "still reports the external role"
-        )
-        self.assert_matches(
-            run,
-            r"warn  ap address.*no IPv4 \(not joined to the external AP\)",
-            "warns about the missing client address",
-        )
-        self.assert_matches(
-            run,
-            r"warn  external ap link.*not a client of PhoneLink",
-            "warns about the missing client link",
-        )
-        self.assert_absent(
-            run,
-            r"FAIL  ap address|AP down",
-            "does not call the external AP down",
         )
 
     # -- 10e -----------------------------------------------------------
@@ -1276,8 +1156,8 @@ class DoctorCase(Case):
             names,
             "CASES and the test methods disagree",
         )
-        self.assertEqual(len(CASES), 52)
-        self.assertEqual(len({case.section for case in CASES}), 52)
+        self.assertEqual(len(CASES), 49)
+        self.assertEqual(len({case.section for case in CASES}), 49)
         self.assertEqual(sum(case.assertions for case in CASES), SHELL_ASSERTIONS)
 
 

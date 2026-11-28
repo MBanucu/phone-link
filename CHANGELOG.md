@@ -28,6 +28,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shellcheck file list now reads `lib/` the way it reads `tests/`, so a future
   top-level `lib/*.sh` is linted instead of escaping the check silently (#146).
 
+### Removed
+
+- `phoneLink.ap.role` (#132). Its `"external"` value advertised an always-on AP
+  on another host, a topology #37 closed as not planned: the project is a
+  laptop-hosted AP with the phone as its client. The option is gone, so
+  `phoneLink.ap.enable` alone declares the local profile, and `phone-ap-up`,
+  `phone-ap-down`, `phone-ap-create`, `phone-ap-delete`, the rejoin watchdog
+  and the doctor no longer carry an external path. A `local` configuration
+  behaves exactly as before; an external AP can still be used manually by
+  leaving `phoneLink.ap` off.
+
 ## [0.20.2] - 2026-11-28
 
 ### Added
