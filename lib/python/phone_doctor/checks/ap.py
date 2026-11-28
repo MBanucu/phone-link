@@ -4,7 +4,7 @@ The AP only carries the link to the phone, so what has to be true is narrow:
 the DHCP-only dnsmasq answers (the profile has no NetworkManager shared
 dnsmasq), the forward drop is installed (nothing may make the AP an uplink),
 and the phone is associated. Everything here is skipped when `phoneLink.ap`
-does not own the profile, because hotspot mode has none of these pieces.
+does not own the profile, because the module's units are not installed then.
 """
 
 from __future__ import annotations

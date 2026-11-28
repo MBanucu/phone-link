@@ -40,13 +40,12 @@ NetworkManager-ensure-profiles unit instead of editing NetworkManager.
 AP_DHCP_UNIT = "phone-link-ap-dhcp.service"
 AP_NOFORWARD_UNIT = "phone-link-ap-noforward.service"
 
-USAGE_AP_DOWN = """usage: phone-ap-down [--client] [--help]
+USAGE_AP_DOWN = """usage: phone-ap-down [--help]
 
-Stops the PhoneLink access point. By default the laptop then joins the phone's
-own hotspot (PHONE_HOTSPOT_CON), as before. --client stops the AP and does not
-join the hotspot, leaving the radio free for NetworkManager to scan for and
-join a normal network. Nothing is persisted: a reboot returns to the configured
-boot state. Needs root.
+Stops the PhoneLink access point and leaves the radio free for NetworkManager
+to scan for and join a normal network. The phone link is down by design until
+phone-ap-up runs again. Nothing is persisted: a reboot returns to the
+configured boot state. Needs root.
 """
 
 USAGE_AP_DELETE = """usage: phone-ap-delete [--yes] [--check]
@@ -337,17 +336,8 @@ def phone_ap_up(args: list[str]) -> int:
 
 
 def phone_ap_down(args: list[str]) -> int:
-    """Stop the access point, then optionally rejoin the phone's own hotspot."""
-    client_only = False
-    for value in args:
-        if value == "--client":
-            client_only = True
-        elif value in ("-h", "--help"):
-            print(USAGE_AP_DOWN, end="", file=sys.stderr)
-            return 0
-        else:
-            print(USAGE_AP_DOWN, end="", file=sys.stderr)
-            die(f"unknown argument: {value}")
+    """Stop the access point and leave the radio free for a normal network."""
+    _only_help(args, USAGE_AP_DOWN)
 
     phone.as_root("phone-ap-down", args)
 
@@ -359,18 +349,10 @@ def phone_ap_down(args: list[str]) -> int:
     # again instead of silently staying on the slow band until a reboot.
     _restore_declared_ap_profile()
 
-    if client_only:
-        log(
-            "AP down; Wi-Fi is free for NetworkManager to scan and join a "
-            "normal network (the phone link is down by design)"
-        )
-    elif status(["nmcli", "connection", "up", settings.PHONE_HOTSPOT_CON]) != 0:
-        log(
-            f"AP down; could not join {settings.PHONE_HOTSPOT_CON} "
-            "(is the phone sharing it?)"
-        )
-    else:
-        log(f"AP down; joined the phone hotspot {settings.PHONE_HOTSPOT_CON}")
+    log(
+        "AP down; Wi-Fi is free for NetworkManager to scan and join a "
+        "normal network (the phone link is down by design)"
+    )
     must(["nmcli", "-t", "-f", "NAME,DEVICE", "con", "show", "--active"])
     return 0
 

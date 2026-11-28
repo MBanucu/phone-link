@@ -5,22 +5,7 @@ phone (`XPLO2EEA0001541`, Android 15, unrooted).
 
 ## Topology
 
-Phone, hotspot mode (measured with the vendored app; the current
-`org.phonelink.proxy` is built around the AP link and leaves hotspot and USB
-paths out of scope):
-
-```
-ap0      10.244.108.165/24     SOCKS 0.0.0.0:1080 is bound here
-rndis0   172.26.192.42/24      USB tether, also bound
-```
-
-Laptop joins `XPLORE 2` (the phone's own hotspot), gets `10.244.108.149/24`,
-gateway `10.244.108.165`. The hotspot provides **no** direct internet: with the
-tether route removed, `https://1.1.1.1` and `https://example.com` both time out
-(`000`), while `curl --socks5-hostname proxy:PASS@10.244.108.165:1080` returns
-`200`. So the proxy is not an optimisation; it is the only uplink.
-
-AP mode:
+The laptop-local AP is the topology:
 
 ```
 laptop wlp110s0   192.168.77.1/24   NetworkManager "manual" + DHCP-only dnsmasq,
@@ -55,9 +40,25 @@ tethering is the practical unattended path until it lands. The earlier #4
 acceptance run finished inside the first ~30 s window, so it shows the
 forwarding loop is gone, not that the link is stable.
 
+The phone's own hotspot is not a second topology. It is kept only as
+`phone-fix-internet`'s emergency bootstrap: start it, join it from the laptop,
+and fetch the proxy APK when the tunnel and proxy are down. Measurements from
+that path, made with the vendored app, still explain the proxy-only uplink and
+the traps below, but they are history, not an instruction:
+
+```
+ap0      10.244.108.165/24     SOCKS 0.0.0.0:1080 is bound here
+rndis0   172.26.192.42/24      USB tether, also bound
+```
+
+The laptop joined `XPLORE 2`, got `10.244.108.149/24`, gateway
+`10.244.108.165`. The hotspot provided **no** direct internet: with the tether
+route removed, `https://1.1.1.1` and `https://example.com` both timed out
+(`000`), while `curl --socks5-hostname proxy:PASS@10.244.108.165:1080` returned
+`200`. So the proxy is not an optimisation; it is the only uplink.
+
 The tether address is assigned per connection (it has been `172.26.192.42`,
-`10.207.119.29` and `10.186.76.251`); the hotspot and AP addresses below are
-stable.
+`10.207.119.29` and `10.186.76.251`); the AP address below is stable.
 
 ## USB-primary and the runtime host
 
@@ -108,19 +109,16 @@ the radio and needs no client link of its own.
 That also means the AP hides every other SSID from the laptop.
 `nmcli device wifi list` shows only PhoneLink while the AP is active, and
 `iw dev wlp110s0 scan` returns `Operation not supported (-95)`. To use normal
-Wi-Fi, stop the AP without joining the phone's hotspot:
+Wi-Fi, stop the AP:
 
 ```sh
-sudo phone-ap-down --client
+sudo phone-ap-down
 ```
 
-The default `phone-ap-down` still stops the AP and joins `PHONE_HOTSPOT_CON`
-(the phone's own hotspot), which is a different topology and still leaves no
-client link to another network. `--client` stops the AP and does not join
-anything, so NetworkManager can scan and join a normal network; joining one is
-then the system settings' job. The Status page's **PhoneLink access point**
-switch does the same pair: on runs `phone-ap-up`, off runs
-`phone-ap-down --client`.
+`phone-ap-down` stops the AP and joins nothing, so NetworkManager can scan and
+join a normal network; joining one is then the system settings' job. The Status
+page's **PhoneLink access point** switch does the same pair: on runs
+`phone-ap-up`, off runs `phone-ap-down`.
 
 Client mode is temporary and writes no state. A reboot returns to the configured
 boot default (`phoneLink.ap.autoconnect`; `true` activates the AP at boot), and

@@ -547,8 +547,7 @@ class Window(Adw.ApplicationWindow):
     def start_ap_switch(self, on: bool) -> bool:
         """Run the AP action behind the status page's switch; False if it cannot."""
         action = registry.BY_ID["phone-ap-up" if on else "phone-ap-down"]
-        args = () if on else ("--client",)
-        return self._launch(action, check=False, args=args) is not None
+        return self._launch(action, check=False, args=()) is not None
 
     def _after_run(self, action, outcome) -> None:
         if action.id == "phone-proxy-switch":
@@ -663,11 +662,6 @@ def selftest() -> int:
             status = window._status
             if status._ap_switch.get_title() != "PhoneLink access point":
                 raise RuntimeError("the AP switch is missing from the status page")
-            if not any(
-                variant.args == ("--client",)
-                for variant in registry.BY_ID["phone-ap-down"].variants
-            ):
-                raise RuntimeError("phone-ap-down has no --client variant")
             launched = []
 
             def capture_launch(action, *, check, args):
@@ -679,7 +673,7 @@ def selftest() -> int:
             window.start_ap_switch(False)
             window.start_ap_switch(True)
             if launched != [
-                ("phone-ap-down", ("--client",)),
+                ("phone-ap-down", ()),
                 ("phone-ap-up", ()),
             ]:
                 raise RuntimeError(f"the AP switch planned the wrong runs: {launched}")
@@ -690,7 +684,7 @@ def selftest() -> int:
             if not status._ap_switch.get_active():
                 raise RuntimeError("the AP switch does not show AP mode")
             status._ap_switch.set_active(False)
-            if launched[-1] != ("phone-ap-down", ("--client",)):
+            if launched[-1] != ("phone-ap-down", ()):
                 raise RuntimeError("turning the switch off does not free the radio")
             if status._ap_switch.get_sensitive():
                 raise RuntimeError("the AP switch is usable while the action runs")

@@ -26,14 +26,20 @@ command is usually the first one to run.
 | Suite | Proves | Guards |
 | --- | --- | --- |
 | `phone-ap-up` | the link-only AP activates without forwarding, preflights the regulatory domain, and nudges the rejoin unit | `bin/phone-ap-up` |
-| `phone-ap-down` | the default stops the AP and joins the hotspot; `--client` frees the radio; a failed stop is reported | `bin/phone-ap-down` |
+| `phone-ap-down` | the AP is stopped, the radio is left free, and nothing is joined; a failed stop is reported | `bin/phone-ap-down` |
 | `phone-ap-create` | the profile is created link-only with the secret PSK, and only with the module's DHCP/drop units | `bin/phone-ap-create` |
 | `phone-ap-delete` | `--check` is read-only and `--yes` downs then deletes the profile | `bin/phone-ap-delete` |
 | `phone-ap-rejoin` | a missing station is rejoined through adb, with a throttle and a wait for the station | `lib/python/phone_link/unit/ap_rejoin.py` |
 | `phone-ap-failopen` | a dead tunnel drops the hairpin and leaves the AP drop, without rewriting nft twice | `lib/python/phone_link/unit/ap_failopen.py` |
 | `phone-ap-fallback` | the one 2.4 GHz attempt changes only band/channel/width, records the reason, and waits at boot | `lib/python/phone_link/unit/ap_fallback.py` |
 | `phone-ap-regdomain` | channel 149 is passive-only in country 00 and allowed in DE, for the command and the doctor | `lib/python/phone_link/regdomain.py` |
-| `phone-wifi-concurrency` | the recorded wifi/status/ip dumps are parsed for the concurrency report | `bin/phone-wifi-concurrency` |
+| `phone-wifi-connect` | a saved network is joined with the passphrase the handler expects | `bin/phone-wifi-connect` |
+| `phone-wifi-enable` | the radio is enabled and polled until it reports on | `bin/phone-wifi-enable` |
+| `phone-wifi-forget` | exactly the named saved network is forgotten | `bin/phone-wifi-forget` |
+| `phone-wifi-reconnect` | the two global Wi-Fi settings are checked, applied and read back | `bin/phone-wifi-reconnect` |
+| `phone-usb-tether-check` | host routes and the phone side agree that USB tethering works | `bin/phone-usb-tether-check` |
+| `phone-usb-tether-default` | `svc usb setFunctions` is applied and read back | `bin/phone-usb-tether-default` |
+| `phone-tether-cycle` | an unhealthy tether is disabled, unlocked, restored and verified, or reported | `bin/phone-tether-cycle` |
 | `hairpin-measure` | the live hairpin script's self-test, dry-run plan, read-only check and table | `tests/live/hairpin-measure.sh` |
 
 ### Tunnel

@@ -139,12 +139,12 @@ All option defaults and descriptions are in the [options table](options.md).
   the exact files a new command touches.
 - [docs/checks.md](checks.md) — what each target proves, how to run one and the
   timing history.
-- [docs/operations.md](operations.md) — install detail, the two modes, one-time
-  setup, uninstall and troubleshooting.
+- [docs/operations.md](operations.md) — install detail, the laptop AP,
+  one-time setup, uninstall and troubleshooting.
 - [docs/phone-network.md](phone-network.md) — measured topology, DNS and the
   traps that cost time.
-- [docs/ap-topology.md](ap-topology.md) — laptop-local AP vs phone hotspot, and
-  what each does on a laptop reboot.
+- [docs/ap-topology.md](ap-topology.md) — the laptop-local AP and why the other
+  topologies are not built.
 - [docs/hairpin-measure.md](hairpin-measure.md) — the before/after live runbook.
 - [docs/proxy-boundary.md](proxy-boundary.md) — which repository owns the app
   contract, build, install and live harnesses, and the change order.

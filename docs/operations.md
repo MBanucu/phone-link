@@ -48,20 +48,19 @@ that the forwarding loop was gone; it finished before the drop.
 
 The single radio cannot be the AP and a client on another channel at once, so
 while `phonelink` is active NetworkManager sees only PhoneLink and
-`iw dev wlp110s0 scan` fails with `Operation not supported (-95)`. The default
-`phone-ap-down` is not the way out: it stops the AP and then joins the phone's
-own hotspot, which is still not a normal network.
+`iw dev wlp110s0 scan` fails with `Operation not supported (-95)`. Stop the AP
+to leave the radio free:
 
 ```sh
-sudo phone-ap-down --client   # stop the AP; join nothing; the radio is free
+sudo phone-ap-down   # stop the AP; join nothing; the radio is free
 ```
 
-`--client` stops the AP and never calls
-`nmcli connection up "$PHONE_HOTSPOT_CON"`. NetworkManager can then scan and
-join a normal network from system settings. The Status page's **PhoneLink
-access point** switch is the same control: on runs `phone-ap-up`, off runs
-`phone-ap-down --client`, both through the GUI's sudo/pkexec flow. When the
-switch is off its subtitle says the phone link is down by design.
+`phone-ap-down` stops the AP and never joins another network.
+NetworkManager can then scan and join a normal network from system settings.
+The Status page's **PhoneLink access point** switch is the same control: on
+runs `phone-ap-up`, off runs `phone-ap-down`, both through the GUI's
+sudo/pkexec flow. When the switch is off its subtitle says the phone link is
+down by design.
 
 This is deliberately not persisted — no file and no NetworkManager change
 survives the toggle. A reboot returns to the configured boot state: with
@@ -334,21 +333,24 @@ nothing to reach. USB-primary therefore needs either the phone also joined to
 SSID**), which the app documents as a test/escape hatch. Without one of those,
 `proxyHosts` alone is not a USB fallback.
 
-## The two modes
+## One mode: the laptop AP
 
-| | hotspot mode | AP mode |
-|---|---|---|
-| who runs the AP | the phone | the laptop (`phonelink`) |
-| laptop uplink | phone's SOCKS proxy at `10.244.108.165:1080` | phone's SOCKS proxy at `192.168.77.232:1080` |
-| phone Wi-Fi client | **off** (`cmd wifi status`: "Wifi is disabled") | on, joined to `PhoneLink` |
-| adb over Wi-Fi | keeps its port only if the keeper app pins 5555, otherwise works until the phone reboots | `phone-adb-wifi` re-enables wireless debugging and reconnects without a cable |
+The laptop is the access point and the phone is its Wi-Fi client. That is the
+only supported topology: the phone's own hotspot is not one, and is kept only
+as `phone-fix-internet`'s emergency bootstrap for fetching the APK when the
+tunnel and proxy are down.
 
-Android cannot be hotspot and Wi-Fi client at once, and wireless debugging needs
-a Wi-Fi client link, which AP mode provides. There `phone-adb-wifi` enables it by
-writing `adb_wifi_enabled`, so the Settings toggle is not needed once adb is
-reachable. The legacy `5555` listener does not survive a reboot. For hotspot mode
-set `phoneLink.proxyHost = "10.244.108.165"`. `org.phonelink.proxy` is the AP-mode
-app and pauses off `PhoneLink`; hotspot mode still uses the vendored app.
+- who runs the AP: the laptop (`phonelink`);
+- laptop uplink: the phone's SOCKS proxy at `192.168.77.232:1080`;
+- phone Wi-Fi client: on, joined to `PhoneLink`;
+- adb over Wi-Fi: `phone-adb-wifi` re-enables wireless debugging and reconnects
+  without a cable.
+
+Wireless debugging needs a Wi-Fi client link, which AP mode provides. There
+`phone-adb-wifi` enables it by writing `adb_wifi_enabled`, so the Settings
+toggle is not needed once adb is reachable. The legacy `5555` listener does not
+survive a reboot. `org.phonelink.proxy` is the AP-mode app and pauses off
+`PhoneLink`.
 
 In AP mode the phone keeps mobile data as its default network while it is
 associated: the AP is DHCP-only and drops forwarded traffic (see the
