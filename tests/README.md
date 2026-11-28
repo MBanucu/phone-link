@@ -11,11 +11,11 @@ Every shell suite is a `tests/*.test.sh` file. `tests/run` finds them, and the
 flake's `script` check calls the same runner over the same glob, so a shell
 suite outside `tests/*.test.sh` does not run in CI. `tests/run --list` prints
 what a selection would run. The suites already ported live under
-`tests/python/` and run as the `python-tests` check: the doctor, since
-#137 the twelve proxy command suites, since #139 the seven adb and Wi-Fi
-suites, since #141 the five repair suites, since #142 the link, GUI, registry
-and net suites, since #143 the five tether and unlock suites, and since #138
-the nine AP and unit-helper suites. Their sections below say so.
+`tests/python/` and run as the `python-tests` check: the doctor and its repair
+path, since #137 the twelve proxy command suites, since #139 the seven adb and
+Wi-Fi suites, since #141 the five repair suites, since #142 the link, GUI,
+registry and net suites, since #143 the five tether and unlock suites, and
+since #138 the nine AP and unit-helper suites. Their sections below say so.
 
 ## Which suite for this change?
 
@@ -131,16 +131,17 @@ These nine suites are Python now, in
 
 ### Doctor
 
-`phone-doctor`'s own suite is Python now:
-`tests/python/phone_link_tests/test_doctor.py` (the `python-tests` check). The
-shell suites below cover the parts that still run in shell.
+`phone-doctor` and its repair path run on the Python harness, in
+`tests/python/phone_link_tests` (the `python-tests` check). The table names
+each module and what it proves.
 
 | Suite | Proves | Guards |
 | --- | --- | --- |
-| `phone-doctor-fix` | the doctor's problems become ordered fixes, and one failed fix does not stop the rest | `bin/phone-doctor-fix` |
-| `phone-doctor-context` | the secrets parser matches `read_secrets` and PHONE_PROXY_PORT is validated | `lib/python/phone_doctor/context.py` |
-| `phone-doctor-parallel` | fast results stream before a slow one, order is canonical and caches initialise once | `lib/python/phone_doctor/parallel.py` |
-| `phone-doctor-stream` | `--json-stream` emits the events in the fixed order under the stubbed modules | `lib/python/phone_doctor/cli.py` |
+| `test_doctor.py` | the report's checks and verdict, the flake lock and the release notice | `bin/phone-doctor` |
+| `test_doctor_context.py` | the secrets parser matches `read_secrets`, the port fallback, the module configuration and the one-time caches | `lib/python/phone_doctor/context.py` |
+| `test_doctor_parallel.py` | fast results stream before a slow one, the report order stays canonical, a raised check survives, and `--jobs` parses | `lib/python/phone_doctor/parallel.py` |
+| `test_doctor_stream.py` | `--json-stream` flushes section/result/done events, equals `--json`, and forwards `--jobs` | `lib/python/phone_doctor/cli.py` |
+| `test_doctor_fix.py` | the doctor's problems become ordered fixes, and one failed fix does not stop the rest | `bin/phone-doctor-fix` |
 
 ### Module and live
 
@@ -159,14 +160,14 @@ Adding a suite is covered below.
 # Every suite, through the same runner the flake check uses.
 ./tests/run
 
-# Exactly the doctor suites (the pattern is a glob, so quote it).
-./tests/run 'phone-doctor-*'
+# Exactly the hairpin suite (the pattern is a glob, so quote it).
+./tests/run 'hairpin-*'
 
-# Several names, four at a time.
-./tests/run phone-doctor-fix phone-doctor-context --parallel 4
+# A pattern, four at a time.
+./tests/run 'hairpin-*' --parallel 4
 
 # One suite and its time, plus the slowest five.
-./tests/run phone-doctor-fix --timings
+./tests/run hairpin-measure --timings
 
 # What a pattern would select, without running it.
 ./tests/run --list 'phone-*'
