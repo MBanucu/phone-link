@@ -102,6 +102,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `assert`s are now counted checks, and the registry suite imports
   `phone_link.registry_gen` and compares the rendered shims, COMMANDS map and
   docs table directly instead of asking the generator in `--check` mode.
+- The AP and unit-helper suites run on the Python harness (#138).
+  `phone-ap-up`, `phone-ap-down`, `phone-ap-create`, `phone-ap-delete`,
+  `phone-ap-rejoin`, `phone-ap-failopen`, `phone-ap-fallback`,
+  `phone-ap-regdomain` and `phone-tun-toggle` are now `test_ap_*.py` and
+  `test_tun_toggle.py` in `tests/python/phone_link_tests`, case for case: the
+  same 79 cases and 268 assertions, and the nine shell files are gone. The
+  command answers (`iw`, `nmcli`, `nft`, `systemctl`, `ip`, `probe`) stay in
+  the modules that need them; `test_tun_toggle.py` still renders the real
+  `lib/phone-tun-config.py`, so the running config is what the case checks.
 
 ### Removed
 

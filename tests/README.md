@@ -14,8 +14,8 @@ what a selection would run. The suites already ported live under
 `tests/python/` and run as the `python-tests` check: the doctor, since
 #137 the twelve proxy command suites, since #139 the seven adb and Wi-Fi
 suites, since #141 the five repair suites, since #142 the link, GUI, registry
-and net suites, and since #143 the five tether and unlock suites. Their
-sections below say so.
+and net suites, since #143 the five tether and unlock suites, and since #138
+the nine AP and unit-helper suites. Their sections below say so.
 
 ## Which suite for this change?
 
@@ -27,14 +27,6 @@ command is usually the first one to run.
 
 | Suite | Proves | Guards |
 | --- | --- | --- |
-| `phone-ap-up` | the link-only AP activates without forwarding, preflights the regulatory domain, and nudges the rejoin unit | `bin/phone-ap-up` |
-| `phone-ap-down` | the AP is stopped, the radio is left free, and nothing is joined; a failed stop is reported | `bin/phone-ap-down` |
-| `phone-ap-create` | the profile is created link-only with the secret PSK, and only with the module's DHCP/drop units | `bin/phone-ap-create` |
-| `phone-ap-delete` | `--check` is read-only and `--yes` downs then deletes the profile | `bin/phone-ap-delete` |
-| `phone-ap-rejoin` | a missing station is rejoined through adb, with a throttle and a wait for the station | `lib/python/phone_link/unit/ap_rejoin.py` |
-| `phone-ap-failopen` | a dead tunnel drops the hairpin and leaves the AP drop, without rewriting nft twice | `lib/python/phone_link/unit/ap_failopen.py` |
-| `phone-ap-fallback` | the one 2.4 GHz attempt changes only band/channel/width, records the reason, and waits at boot | `lib/python/phone_link/unit/ap_fallback.py` |
-| `phone-ap-regdomain` | channel 149 is passive-only in country 00 and allowed in DE, for the command and the doctor | `lib/python/phone_link/regdomain.py` |
 | `phone-wifi-connect` | a saved network is joined with the passphrase the handler expects | `bin/phone-wifi-connect` |
 | `phone-wifi-enable` | the radio is enabled and polled until it reports on | `bin/phone-wifi-enable` |
 | `phone-wifi-forget` | exactly the named saved network is forgotten | `bin/phone-wifi-forget` |
@@ -48,7 +40,6 @@ command is usually the first one to run.
 
 | Suite | Proves | Guards |
 | --- | --- | --- |
-| `phone-tun-toggle` | the unit state and the rendered sing-box config follow the TCP probe and the route source | `lib/python/phone_link/unit/tun_toggle.py` |
 | `phone-fix-tunnel` | a stopped tunnel is restarted and its state reported | `bin/phone-fix-tunnel` |
 | `phone-fix-forwarding` | `ip_forward` is written and read back | `bin/phone-fix-forwarding` |
 | `phone-fix-internet` | routing, DNS and the per-path fixes are tried in order and reported | `bin/phone-fix-internet` |
@@ -120,6 +111,24 @@ and what it proves.
 | `test_usb_tether_check.py` | host routes and the phone side agree that USB tethering works | `bin/phone-usb-tether-check` |
 | `test_reboot_unlock.py` | a phone that goes offline and comes back is unlocked after the reboot | `bin/phone-reboot-unlock` |
 
+### AP and unit helpers
+
+These nine suites are Python now, in
+`tests/python/phone_link_tests/test_ap_*.py` and `test_tun_toggle.py` (the
+`python-tests` check). The table names the module and what it proves.
+
+| Suite | Proves | Guards |
+| --- | --- | --- |
+| `test_ap_up.py` | the link-only AP activates without forwarding, preflights the regulatory domain, and nudges the rejoin unit | `bin/phone-ap-up` |
+| `test_ap_down.py` | the AP is stopped, the radio is left free, and nothing is joined; a failed stop is reported | `bin/phone-ap-down` |
+| `test_ap_create.py` | the profile is created link-only with the secret PSK, and only with the module's DHCP/drop units | `bin/phone-ap-create` |
+| `test_ap_delete.py` | `--check` is read-only and `--yes` downs then deletes the profile | `bin/phone-ap-delete` |
+| `test_ap_rejoin.py` | a missing station is rejoined through adb, with a throttle and a wait for the station | `lib/python/phone_link/unit/ap_rejoin.py` |
+| `test_ap_failopen.py` | a dead tunnel drops the hairpin and leaves the AP drop, without rewriting nft twice | `lib/python/phone_link/unit/ap_failopen.py` |
+| `test_ap_fallback.py` | the one 2.4 GHz attempt changes only band/channel/width, records the reason, and waits at boot | `lib/python/phone_link/unit/ap_fallback.py` |
+| `test_ap_regdomain.py` | channel 149 is passive-only in country 00 and allowed in DE, for the command and the doctor | `lib/python/phone_link/regdomain.py` |
+| `test_tun_toggle.py` | the unit state and the rendered sing-box config follow the TCP probe and the route source | `lib/python/phone_link/unit/tun_toggle.py` |
+
 ### Doctor
 
 `phone-doctor`'s own suite is Python now:
@@ -150,14 +159,14 @@ Adding a suite is covered below.
 # Every suite, through the same runner the flake check uses.
 ./tests/run
 
-# Exactly the AP suites (the pattern is a glob, so quote it).
-./tests/run 'phone-ap-*'
+# Exactly the doctor suites (the pattern is a glob, so quote it).
+./tests/run 'phone-doctor-*'
 
 # Several names, four at a time.
-./tests/run phone-ap-up phone-doctor --parallel 4
+./tests/run phone-doctor-fix phone-doctor-context --parallel 4
 
 # One suite and its time, plus the slowest five.
-./tests/run phone-ap-up --timings
+./tests/run phone-doctor-fix --timings
 
 # What a pattern would select, without running it.
 ./tests/run --list 'phone-*'
