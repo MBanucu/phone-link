@@ -143,8 +143,8 @@ All option defaults and descriptions are in the [options table](options.md).
   one-time setup, uninstall and troubleshooting.
 - [docs/phone-network.md](phone-network.md) — measured topology, DNS and the
   traps that cost time.
-- [docs/ap-topology.md](ap-topology.md) — the laptop-local AP and why the other
-  topologies are not built.
+- [docs/ap-topology.md](ap-topology.md) — the chosen topology and the rejected
+  alternatives.
 - [docs/hairpin-measure.md](hairpin-measure.md) — the before/after live runbook.
 - [docs/proxy-boundary.md](proxy-boundary.md) — which repository owns the app
   contract, build, install and live harnesses, and the change order.

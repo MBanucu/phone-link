@@ -22,7 +22,8 @@ are dropped in a dedicated nftables table. The phone therefore has no internet
 path through the laptop and keeps mobile data as its default. The
 `ap.uplink = "tunnel"` mode below is the explicit, scoped exception. The
 laptop→`192.168.77.232` direction is output, not forwarding, so the proxy, adb
-and sshfs are unaffected.
+and sshfs are unaffected. The decision, the rejected alternatives and the
+hairpin that keeps this AP validated are in [ap-topology](ap-topology.md).
 
 `phoneLink.ap.autoconnect` defaults to `false`: NetworkManager does not
 activate the profile at boot, so the radio stays free for a client link.
