@@ -135,7 +135,8 @@ def read_secrets() -> dict[str, str]:
         die(f"cannot read {path} (run with sudo)")
     values: dict[str, str] = {}
     try:
-        text = open(path, encoding="utf-8").read()
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
     except OSError:
         die(f"cannot read {path} (run with sudo)")
     for raw in text.splitlines():
