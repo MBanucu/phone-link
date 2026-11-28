@@ -15,6 +15,7 @@ let
     apNoFirewall
     apHairpin
     apHairpinNoFailOpen
+    relayOn
     ;
 in
 assert lib.assertMsg (
@@ -58,6 +59,10 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   !(on.systemd.services ? phone-socks-relay)
 ) "the relay must stay off unless enableRelay is set";
+assert lib.assertMsg (
+  relayOn.systemd.services.phone-socks-relay.serviceConfig.EnvironmentFile
+  == "/etc/nixos/phone-socks-secrets"
+) "the relay must keep the root-only secrets file as its only secret source";
 assert lib.assertMsg (lib.any (
   rule: lib.hasPrefix "d /run/phone-link " rule
 ) on.systemd.tmpfiles.rules) "the runtime port directory must survive a stopped tunnel";

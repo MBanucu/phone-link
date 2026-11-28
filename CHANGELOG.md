@@ -205,6 +205,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The SOCKS password no longer travels in gost's argv (#182). The relay used
+  `-F "socks5://user:$PHONE_SOCKS_PASS@host:port"`, and gost runs as root
+  while `/proc/<pid>/cmdline` is world-readable, so any local user could read
+  the password for as long as `phone-socks-relay.service` ran. The unit now
+  renders `/run/phone-link/gost.json` from a store template at start, with the
+  host and port the relay already picked and the password from the same
+  root-only `EnvironmentFile`, writes it mode 0600, and starts gost with `-C`
+  only. `ps` and `/proc/<pid>/cmdline` show the file path, not the credential.
+  The listener ports and the forwarder selection are unchanged. A hermetic
+  test renders the file, and the module check fails if the password or an
+  `socks5://user:pass@` URL comes back into the generated `ExecStart`.
 - The SOCKS password no longer travels in curl's argv (#178). `--via socks`
   built `--socks5-hostname user:pass@host:port`, so for the duration of every
   request `ps`, `/proc/<pid>/cmdline` and any process accounting on the laptop

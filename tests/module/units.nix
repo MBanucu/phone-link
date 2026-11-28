@@ -27,6 +27,21 @@ pkgs.runCommand "phone-link-module-check" { } ''
     ${on.systemd.services.phone-tun-toggle.serviceConfig.ExecStart}
   grep -qF '/run/phone-link/proxy-port 1080' \
     ${relayOn.systemd.services.phone-socks-relay.serviceConfig.ExecStart}
+  # The relay starts gost from a root-only config rendered at start, not from
+  # an -F URL: the SOCKS password is not in the generated argv (and therefore
+  # not in /proc/<pid>/cmdline).  The store template carries placeholders only.
+  relay=${relayOn.systemd.services.phone-socks-relay.serviceConfig.ExecStart}
+  grep -qF -- '-C /run/phone-link/gost.json' "$relay"
+  grep -qF 'phone-gost-config.py' "$relay"
+  ! grep -qF 'PHONE_SOCKS_PASS' "$relay"
+  ! grep -qF -- '-F ' "$relay"
+  ! grep -qF 'socks5://' "$relay"
+  template=$(grep -oE '/nix/store/[0-9a-z]+-phone-gost\.json' "$relay")
+  test -n "$template"
+  grep -qF '@PHONE_SOCKS_PASS@' "$template"
+  ! grep -qF 'socks5://' "$template"
+  grep -qF '127.0.0.1:1081' "$template"
+  grep -qF '127.0.0.1:1082' "$template"
   # The toggle probes in declared order and records the winner for
   # phone-tun-config and the relay.
   toggle=${fallbackOn.systemd.services.phone-tun-toggle.serviceConfig.ExecStart}
