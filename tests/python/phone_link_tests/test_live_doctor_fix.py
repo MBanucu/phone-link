@@ -7,14 +7,36 @@ The harness itself still needs a maintenance window.
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
+from unittest import mock
 
 from .harness import BIN, BASH, ROOT, Case, Run
 
 sys.path.insert(0, str(ROOT / "lib" / "python"))
 
 SCRIPT = ROOT / "tests" / "live" / "doctor-fix-proxy.sh"
+
+DOCTOR_STUB = """\
+printf 'argv: %s\\n' "$*" >>"{log}"
+case " $* " in
+  *" --analyze "*)
+    printf 'fail ap_address no AP profile (run phone-ap-create)\\n'
+    printf 'fail proxy_app the app is not installed\\n'
+    printf 'fail proxy_request the proxy does not answer\\n'
+    printf 'warn ap_channel passive only\\n'
+    ;;
+  *)
+    printf 'FAIL  ap_address          no AP profile (run phone-ap-create)\\n'
+    printf 'FAIL  proxy_app           the app is not installed\\n'
+    printf 'FAIL  proxy_request       the proxy does not answer\\n'
+    printf '0 ok, 3 failed, 1 warning\\n'
+    printf 'verdict: setup is not ready (3 required condition(s) failed)\\n'
+    ;;
+esac
+exit 1
+"""
 
 
 class DoctorFixGuards(Case):
@@ -95,6 +117,61 @@ class DoctorFixGuards(Case):
         self.assertTrue(route_survives("USB123", "192.168.77.0/24"))
         self.assertFalse(route_survives("192.168.77.232:5555", "192.168.77.0/24"))
         self.assertTrue(route_survives("192.0.2.10:5555", "192.168.77.0/24"))
+
+
+class DoctorReportArgv(Case):
+    """``doctor_report`` must ask for the ``fail <id>`` view (#179).
+
+    ``_measured_run`` greps ``fail <id> `` against this report, so the stub
+    answers the human report without ``--analyze`` and only failure lines with
+    it.  The shell original ran ``"$doctor" --analyze``; the port dropped it,
+    and the live run failed three assertions despite a correctly broken setup.
+    """
+
+    def test_doctor_report_passes_analyze(self) -> None:
+        from tests.live.phone_live.doctor_fix import DoctorFix, names_failure
+        from tests.live.phone_live.settings import Settings
+
+        doctor = self.sandbox.stub_path / "doctor-stub"
+        self.sandbox.write_script(
+            doctor,
+            f"#!{BASH}\n"
+            + DOCTOR_STUB.format(log=self.sandbox.log / "doctor-argv.log"),
+        )
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "PHONE_CONFIG_FILE": str(self.sandbox.root / "no-env"),
+                "PHONE_DOCTOR": str(doctor),
+            },
+        ):
+            driver = DoctorFix(Settings.load())
+
+        human = self.sandbox.execute([str(doctor)])
+        self.assert_equal(human.code, 1, "the stub's human report exits 1")
+        self.assert_false(
+            names_failure(human.output, "ap_address"),
+            "a human FAIL row is not a fail <id> line",
+        )
+
+        self.sandbox.remove_log("doctor-argv.log")
+        code, report = driver.doctor_report()
+        self.assert_equal(code, 1, "doctor_report returns the doctor's status")
+        self.assert_equal(
+            self.sandbox.read_log("doctor-argv.log"),
+            "argv: --analyze\n",
+            "doctor_report runs the doctor with --analyze, as the shell did",
+        )
+        for identifier in ("ap_address", "proxy_app", "proxy_request"):
+            self.assert_true(
+                names_failure(report, identifier),
+                f"the analyze report names {identifier}",
+            )
+        self.assert_false(
+            names_failure(report, "ap_channel"),
+            "a warn line is not counted as a failure",
+        )
 
 
 if __name__ == "__main__":

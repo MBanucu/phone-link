@@ -48,6 +48,17 @@ def _terminate(signum: int, _frame: object) -> None:
     raise SystemExit(128 + signum)
 
 
+def names_failure(output: str, identifier: str) -> bool:
+    """Whether the ``--analyze`` output names ``identifier`` as a failure.
+
+    Only a ``fail <id> `` line counts.  The human report spells its verdict
+    ``FAIL`` and its summary says ``failed``, so a caller that skipped
+    ``--analyze`` matches nothing here.
+    """
+    prefix = f"fail {identifier} "
+    return any(line.startswith(prefix) for line in output.splitlines())
+
+
 def route_survives(serial: str, subnet: str) -> bool:
     """Whether the adb transport is off the AP this harness drops.
 
@@ -157,7 +168,7 @@ class DoctorFix:
     def doctor_report(self) -> tuple[int, str]:
         try:
             done = subprocess.run(
-                [self.doctor],
+                [self.doctor, "--analyze"],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -212,12 +223,12 @@ class DoctorFix:
             if self.script("phone-ap-up") != 0:
                 log("restore AP failed")
         left = self.analyze()
-        if any(line.startswith("fail phone_address ") for line in left.splitlines()):
+        if names_failure(left, "phone_address"):
             log("rejoining the phone to the AP")
             if self.script("phone-wifi-connect") != 0:
                 log("restore phone link failed")
         left = self.analyze()
-        if any(line.startswith("fail proxy_request ") for line in left.splitlines()):
+        if names_failure(left, "proxy_request"):
             log("restoring the proxy settings and start")
             if self.script("phone-proxy-setup") != 0:
                 log("restore setup failed")
@@ -346,9 +357,7 @@ class DoctorFix:
         if self.script("phone-proxy-boot") != 0:
             log("adding the test app to the allowlist failed")
         problems = self.analyze()
-        if any(
-            line.startswith("fail proxy_request ") for line in problems.splitlines()
-        ):
+        if names_failure(problems, "proxy_request"):
             if self.script("phone-proxy-setup", "--port", self.s.proxy_port) != 0:
                 log("setup of the test app failed")
             problems = self.analyze()
@@ -400,7 +409,7 @@ class DoctorFix:
             return 1
         self.ok("AP is down")
         problems = self.analyze()
-        if any(line.startswith("fail ap_address ") for line in problems.splitlines()):
+        if names_failure(problems, "ap_address"):
             self.ok("doctor names ap_address")
         else:
             self.bad("doctor does not name ap_address")
@@ -424,9 +433,7 @@ class DoctorFix:
         else:
             self.ok("doctor exits 1 with the proxy app missing")
         for identifier in ("ap_address", "proxy_app", "proxy_request"):
-            if any(
-                line.startswith(f"fail {identifier} ") for line in problems.splitlines()
-            ):
+            if names_failure(problems, identifier):
                 self.ok(f"doctor names {identifier}")
             else:
                 self.bad(f"doctor does not name {identifier}")

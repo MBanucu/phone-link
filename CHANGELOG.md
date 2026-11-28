@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `tests/live/doctor-fix-proxy.sh` asks `phone-doctor` for its `--analyze`
+  report again (#179). The ported `doctor_report()` dropped the flag, so the
+  three `fail <id>` assertions in the broken-setup step failed on a correctly
+  broken setup even though the repair itself worked and the setup was restored.
+  A hermetic test now pins the argv and the `fail <id> ` match.
 - `phone-doctor` checks the AP channel even when the AP profile is absent
   (#173). `ap_channel` was skipped with the unit checks whenever
   `phoneLink.ap` did not own the profile, contradicting its own docstring; it
