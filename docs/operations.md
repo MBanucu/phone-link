@@ -39,10 +39,16 @@ tunnel still reaches the proxy.
 
 That design does not keep this phone associated for long. The phone drops the
 DHCP-only AP after roughly 34 s in the 2026-11-26 runs (94 s when a router
-option was advertised), and the proxy listener closes with the link; #11 tracks
-the cause and the pending 30-minute screen-off acceptance. USB tethering is the
-practical unattended fallback until it is fixed. The short #4 run only showed
-that the forwarding loop was gone; it finished before the drop.
+option was advertised), and the proxy listener closes with the link. That
+measured drop is recorded in
+[MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11),
+which is closed: the 30-minute screen-off run passed and the hairpin superseded
+the workaround. The answer is the opt-in hairpin (`ap.uplink = "tunnel"`, #42)
+with `apFailOpen` as its guard; USB tethering is a fallback, not the unattended
+path. `phone-wifi-reconnect` still applies the two client-side globals as
+belt-and-braces. The short
+[MBanucu/phone-link-proxy#4](https://github.com/MBanucu/phone-link-proxy/issues/4)
+run only showed that the forwarding loop was gone; it finished before the drop.
 
 ## Freeing the radio for normal Wi-Fi
 
@@ -98,7 +104,9 @@ NetworkManager` is the recovery.
 ## Hairpin uplink: `ap.uplink = "tunnel"`
 
 The link-only AP is the default, but Android then never validates it and this
-phone drops the association (#11). `ap.uplink = "tunnel"` makes one client — the
+phone drops the association after ~34 s (the measured drop in
+[MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11),
+closed). `ap.uplink = "tunnel"` is the answer (#42): it makes one client — the
 phone — a real uplink without making the AP a general router:
 
 ```nix
@@ -204,8 +212,9 @@ Set `phoneLink.ap.autoconnect = true` to bring the AP back after a reboot
 without running `phone-ap-up`. It lets NetworkManager activate the profile at
 boot, which reserves the radio for the AP; if the 5 GHz activation fails, there
 is no link at all (#7). It does not fix a phone that drops the link while
-associated — that is the phone-side cause in #11 — and it does not add the
-2.4 GHz fallback (#7).
+associated — the link-only drop recorded in
+[MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11),
+which the hairpin answers — and it does not add the 2.4 GHz fallback (#7).
 
 ## Rejoining the AP after a restart
 
@@ -356,11 +365,12 @@ survive a reboot. `org.phonelink.proxy` is the AP-mode app and pauses off
 In AP mode the phone keeps mobile data as its default network while it is
 associated: the AP is DHCP-only and drops forwarded traffic (see the
 [options](options.md)), so the link carries the laptop's tunnel to the proxy and
-the phone's own internet does not cross it. The association drop in #11 is
-separate.
-`phoneLink.ap.uplink = "tunnel"` is the opt-in opposite: the phone's traffic is
-hairpinned through the laptop's tunnel so Android can validate the AP; every
-other AP client is still dropped.
+the phone's own internet does not cross it. That link-only default still lets
+the phone drop the association after ~34 s, as measured in the closed
+[MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11).
+`phoneLink.ap.uplink = "tunnel"` is the opt-in opposite and the answer: the
+phone's traffic is hairpinned through the laptop's tunnel so Android can
+validate the AP; every other AP client is still dropped.
 
 Both ends deal with the port being new after every reboot. The first thing
 `lib/python/phone_link/adb.py` asks is the **pinned** port: the keeper app on
@@ -482,8 +492,10 @@ doing — so a start needs no screen, keyguard or taps. The service is a
 the location permission, but a `location` service type cannot start before the
 first unlock. The app follows the network that matches the configured SSID (and re-checks after unlock), keeps the port closed when the phone is on
 another network or no Wi-Fi, and offers `wifi_lock` as an opt-in experiment for
-the no-uplink AP; neither fixes the association drop in #11. `any_network` (the
-panel's **Ignore the SSID**) bypasses the gate for a test or a USB-only setup.
+the no-uplink AP; neither fixes the association drop recorded in the closed
+[MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11).
+`any_network` (the panel's **Ignore the SSID**) bypasses the gate for a test or
+a USB-only setup.
 The vendored F-Droid app remains a legacy fallback at
 `PHONE_PROXY_PKG=com.tokyoxpa3.androidproxy`; its uninstall and data-clear are
 the same commands.
