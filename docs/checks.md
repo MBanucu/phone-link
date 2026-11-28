@@ -12,7 +12,7 @@ Run every target with `nix flake check`; run one with
 | `shellcheck` | `bin/`, `tests/run` and every tracked `*.sh` under `tests/` — the suites, the shared harness, `check-timings.sh`, the live scripts and their settings — are clean at shellcheck warning level |
 | `python` | every module under `lib/python/` compiles without being imported; GTK is not loaded |
 | `python-lint` | `ruff check` and `ruff format --check` over the tree, and `mypy` over `lib/python/` and `tests/python/` with the rule set in `pyproject.toml`; the GUI is checked too, with GTK's missing stubs ignored |
-| `python-tests` | every module under `tests/python/` runs against one harness that builds fake `adb`/`curl`/`avahi-browse`/`nmcli`; it covers the doctor and its repair path, the proxy and fix commands, adb and Wi-Fi, tether and unlock, the link, GUI, registry and net suites, and the AP and unit helpers |
+| `python-tests` | every module under `tests/python/` runs against one harness that builds fake `adb`/`curl`/`avahi-browse`/`nmcli`; it covers the doctor and its repair path, the proxy and fix commands, adb and Wi-Fi, tether and unlock, the link, GUI, registry and net suites, and the AP and unit helpers — one module per CPU, with a four-minute budget on the four-core reference machine |
 | `format` | `flake.nix`, every `.nix` under `modules/` and `tests/module/` discovered from the directories is nixfmt-clean |
 | `module` | the module generates the expected sing-box config and units (5 s probe, 20 s first run, AP DHCP hole, a DHCP-only AP with no router/DNS option, an nftables forward drop that also works with the firewall off, an opt-in hairpin with one accepted client, a scoped masquerade and DHCP router/DNS, a default-on fail-open watchdog with that hairpin and an explicit off switch, an opt-in AP autoconnect that leaves the profile link-only, an opt-in rejoin watchdog, an optional `cfg80211.ieee80211_regdom` kernel parameter that merges with existing ones, pinned resolver, never started at boot) and defines nothing when disabled |
 | `script` | `tests/hairpin-measure.test.sh`, the one remaining shell suite, runs hermetically with stub `adb`/`curl`/`avahi-browse`; [architecture](architecture.md#i-want-to) shows how to run it |
@@ -47,6 +47,23 @@ The four modules beside it, `test_doctor_context.py`, `test_doctor_parallel.py`,
 and its repair path. `hairpin-measure` is the only suite still on the shell
 runner (`script`), because it drives live tooling rather than a Python command;
 [architecture](architecture.md) has the recipe for adding a case.
+
+### The Python suite runs a module at a time, in parallel
+
+The harness keeps one process per case on purpose (#153): that is what makes
+the sandbox hermetic. What is *not* shared is the module: every suite module is
+independent — each `Case` creates its own `Sandbox` under `mkdtemp`, sets its
+own `HOME`, `XDG_CACHE_HOME` and `PHONE_*` variables, and writes only inside
+it. `tests/python/run.py` therefore runs the modules in parallel, `--jobs` at
+a time (default one per CPU), and prints their output in discovery order. No
+case, assertion or fixture changed; `--jobs 1` is the old serial order.
+
+The check's budget is four minutes on the four-core machine this repository is
+developed on. Measured on 2026-11-28 with the machine's load varying: serial
+discovery took 6 min 29 s cold and 3 min 21 s warm; the runner takes 1 min 37 s
+warm at the same load, and 2 min 55 s to 3 min 17 s while the machine is busy.
+The flake check built in 2 min 2 s. The 12 proxy modules alone take 43 s,
+against 99.9 s for the shell suites they replaced.
 
 ### One entry point
 

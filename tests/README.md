@@ -16,7 +16,10 @@ suites live under `tests/python/` and run as the `python-tests` check: the
 doctor and its repair path, the twelve proxy command suites, the five repair
 suites, the adb and Wi-Fi suites, the five tether and unlock suites, the link,
 GUI, registry and net suites, and the nine AP and unit-helper suites. Their
-sections below say so.
+sections below say so. The check runs them through `tests/python/run.py`, which
+starts each module as its own process and keeps one per CPU in flight; the
+modules share no state, so the output and assertions are the same and only the
+wall clock changes.
 
 ## Which suite for this change?
 
@@ -171,6 +174,13 @@ for a shell suite an issue justifies, as `hairpin-measure` did.
 # The remaining shell suite, through the same runner the flake check uses.
 ./tests/run
 
+# The Python suite, a module per process, four at a time.
+python3 tests/python/run.py --jobs 4
+
+# One Python module, or a selection of modules.
+python3 -m unittest tests.python.phone_link_tests.test_doctor
+python3 tests/python/run.py 'test_proxy_*'
+
 # Exactly the hairpin suite (the pattern is a glob, so quote it).
 ./tests/run 'hairpin-*'
 
@@ -201,6 +211,12 @@ and still prints in suite order. `--timings` adds a slowest-first table;
 `--timings-file FILE` (or `PHONE_RUN_TIMINGS=FILE`) writes the
 `suite,part,ms` rows the flake check publishes, folding in a suite's own
 `PHONE_TEST_TIMINGS` rows.
+
+`tests/python/run.py` is the Python side: it runs each module as its own
+process, `--jobs` at a time (default one per CPU), prints the modules in
+discovery order, and exits non-zero naming every module that failed. A pattern
+filters modules the way `tests/run` filters suites. `--jobs 1` is the serial
+order, for a comparison; `PHONE_TEST_JOBS` does the same as `--jobs`.
 
 `bash tests/check-timings.sh` writes one `total` row per suite, plus any rows a
 suite reports itself through `PHONE_TEST_TIMINGS`. A suite that stops appearing

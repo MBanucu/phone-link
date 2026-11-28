@@ -345,6 +345,11 @@
           # harness that builds the fake adb/curl/avahi-browse/nmcli from a
           # single place and the shell suites' assertions carried over case for
           # case. It runs beside `script` while the remaining suites are shell.
+          #
+          # Each case still runs its command as a fresh process, which is the
+          # harness's hermetic sandbox; `run.py` pays that the same way but
+          # runs the independent modules at once, so the wall time is the
+          # longest few modules instead of the sum (#153).
           python-tests =
             pkgs.runCommand "phone-link-python-tests-check"
               {
@@ -362,7 +367,7 @@
                 cd ${./.}
                 export HOME=$TMPDIR
                 export PYTHONDONTWRITEBYTECODE=1
-                python3 -m unittest discover -s tests/python -t . -v
+                python3 tests/python/run.py --jobs "''${NIX_BUILD_CORES:-0}"
                 touch $out
               '';
 
