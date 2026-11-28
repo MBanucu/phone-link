@@ -11,9 +11,11 @@ Every shell suite is a `tests/*.test.sh` file. `tests/run` finds them, and the
 flake's `script` check calls the same runner over the same glob, so a shell
 suite outside `tests/*.test.sh` does not run in CI. `tests/run --list` prints
 what a selection would run. The suites already ported live under
-`tests/python/` and run as the `python-tests` check: the doctor, since #139 the
-seven adb and Wi-Fi suites, and since #143 the five tether and unlock suites.
-Their sections below say so.
+`tests/python/` and run as the `python-tests` check: the doctor, since
+#137 the twelve proxy command suites, since #139 the seven adb and Wi-Fi
+suites, since #141 the five repair suites, since #142 the link, GUI, registry
+and net suites, and since #143 the five tether and unlock suites. Their
+sections below say so.
 
 ## Which suite for this change?
 
@@ -69,7 +71,22 @@ command is usually the first one to run.
 | `phone-proxy-data-clear` | the app's data is cleared only when installed, with `--yes` | `bin/phone-proxy-data-clear` |
 | `phone-proxy-battery-whitelist` | the app is put on the device-idle whitelist, read-only under `--check` | `bin/phone-proxy-battery-whitelist` |
 | `phone-fix-apk` | a stand-in build is copied into the cache and a wrong checksum is rejected | `bin/phone-fix-apk` |
-| `phone-link-uninstall` | the AP, proxy, cache and generated profiles are removed in the documented order | `bin/phone-link-uninstall` |
+
+### Link, GUI, registry and net
+
+These eight suites are Python now, in `tests/python/phone_link_tests/` (the
+`python-tests` check). The table names the module and what it proves.
+
+| Suite | Proves | Guards |
+| --- | --- | --- |
+| `test_as_root.py` | sudo re-runs the shim that was invoked and keeps the PHONE_* overrides | `lib/python/phone_link/phone.py` |
+| `test_cli.py` | the registry covers every script, unknown ids fail, and `run` passes argv and exit status | `bin/phone-link` |
+| `test_escalation.py` | one password prompt is reused by sudo's timestamp for the following root actions | `lib/python/phone_link/actions.py` |
+| `test_gui_status_stream.py` | the status page's stream parser and row state machine, without GTK | `lib/python/phone_link_gui/status_model.py` |
+| `test_net_check.py` | curl, Chrome and Nix each fetch a fresh URL, and each failure is named | `bin/net-check` |
+| `test_net_status.py` | the tether interface comes from the route to the phone, not a hard-coded name | `bin/phone-net-status` |
+| `test_registry.py` | the rendered shims, COMMANDS map and docs table agree with the actions table, and each drift is caught | `lib/python/phone_link/registry_gen.py` |
+| `test_uninstall.py` | the AP, cache and generated profiles are removed in the documented order | `bin/phone-link-uninstall` |
 
 ### adb and Wi-Fi
 
@@ -115,18 +132,6 @@ shell suites below cover the parts that still run in shell.
 | `phone-doctor-context` | the secrets parser matches `read_secrets` and PHONE_PROXY_PORT is validated | `lib/python/phone_doctor/context.py` |
 | `phone-doctor-parallel` | fast results stream before a slow one, order is canonical and caches initialise once | `lib/python/phone_doctor/parallel.py` |
 | `phone-doctor-stream` | `--json-stream` emits the events in the fixed order under the stubbed modules | `lib/python/phone_doctor/cli.py` |
-| `net-check` | the route, DNS and HTTPS probes answer from the stubs and are reported honestly | `bin/net-check` |
-| `phone-net-status` | the tether interface comes from the route to the phone, not a hard-coded name | `bin/phone-net-status` |
-
-### Maintenance, CLI and GUI
-
-| Suite | Proves | Guards |
-| --- | --- | --- |
-| `phone-as-root` | sudo re-runs the shim that was invoked and keeps the PHONE_* overrides | `lib/python/phone_link/phone.py` |
-| `phone-link-cli` | the registry covers every script, unknown ids fail, and `run` passes argv and exit status | `bin/phone-link` |
-| `registry` | the generated shims, COMMANDS map and docs table agree with the actions table, and each drift is caught | `lib/python/phone_link/registry_gen.py` |
-| `phone-link-escalation` | one password prompt is reused by sudo's timestamp for the following root actions | `lib/python/phone_link/actions.py` |
-| `gui-status-stream` | the status page's stream parser and row state machine, without GTK | `lib/python/phone_link_gui/status_model.py` |
 
 ### Module and live
 

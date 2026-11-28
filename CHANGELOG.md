@@ -70,6 +70,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   assertions. The shared adb/ip/curl stubs are reused and the `wm`/`input`/
   `settings` answers live in the modules that need them; the fake PIN and the
   no-PIN-in-output assertions are kept.
+- The link, GUI, registry and net suites run on the Python harness (#142).
+  `net-check`, `phone-link-cli`, `gui-status-stream`, `phone-net-status`,
+  `registry`, `phone-link-uninstall`, `phone-link-escalation` and
+  `phone-as-root` are now `test_net_check.py`, `test_cli.py`,
+  `test_gui_status_stream.py`, `test_net_status.py`, `test_registry.py`,
+  `test_uninstall.py`, `test_escalation.py` and `test_as_root.py`, case for
+  case: the same 48 cases and 105 assertions. The GUI suite's 43 embedded
+  `assert`s are now counted checks, and the registry suite imports
+  `phone_link.registry_gen` and compares the rendered shims, COMMANDS map and
+  docs table directly instead of asking the generator in `--check` mode.
 
 ### Removed
 
