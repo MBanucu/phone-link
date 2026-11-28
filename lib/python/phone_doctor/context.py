@@ -157,11 +157,21 @@ class Context:
 
     # -- commands ------------------------------------------------------
     def _spawn(
-        self, argv: list[str], timeout: float | None
+        self, argv: list[str], timeout: float | None, stdin: str | None = None
     ) -> subprocess.CompletedProcess[str] | None:
         try:
+            if stdin is None:
+                return subprocess.run(
+                    argv,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    text=True,
+                    timeout=timeout,
+                    env=self.env,
+                )
             return subprocess.run(
                 argv,
+                input=stdin,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 text=True,
@@ -172,7 +182,11 @@ class Context:
             return None
 
     def run(
-        self, argv: Sequence[str], timeout: float | None = None
+        self,
+        argv: Sequence[str],
+        timeout: float | None = None,
+        *,
+        stdin: str | None = None,
     ) -> subprocess.CompletedProcess[str] | None:
         try:
             # prepare() can discover and connect to a rotated wireless port.
@@ -184,18 +198,24 @@ class Context:
             with self._lock:
                 self._serial_error = str(exc)
             return None
-        proc = self._spawn(argv, timeout)
+        proc = self._spawn(argv, timeout, stdin)
         if proc is None or proc.returncode == 0:
             return proc
         with self._adb_lock:
             recovered = retry(argv)
         if recovered is None:
             return proc
-        return self._spawn(recovered, timeout)
+        return self._spawn(recovered, timeout, stdin)
 
-    def text(self, argv: Sequence[str], timeout: float | None = None) -> str:
+    def text(
+        self,
+        argv: Sequence[str],
+        timeout: float | None = None,
+        *,
+        stdin: str | None = None,
+    ) -> str:
         """stdout even on a non-zero exit (systemctl is-active does that)."""
-        proc = self.run(argv, timeout)
+        proc = self.run(argv, timeout, stdin=stdin)
         return proc.stdout if proc is not None else ""
 
     def have(self, name: str) -> bool:

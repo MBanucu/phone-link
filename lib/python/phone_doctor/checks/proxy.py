@@ -16,6 +16,8 @@ import os
 import re
 import time
 
+from phone_link import curl_socks
+
 from ..context import Context
 from ..model import Result, fail, ok, skip, warn
 
@@ -153,6 +155,7 @@ def _proxy_request(ctx: Context, target: str) -> Result:
             "proxy request",
             "no PHONE_SOCKS_PASS (run with sudo)",
         )
+    proxy = curl_socks.socks(target, ctx.proxy_port, ctx.proxy_user, password)
     code = ctx.text(
         [
             "curl",
@@ -164,11 +167,11 @@ def _proxy_request(ctx: Context, target: str) -> Result:
             "/dev/null",
             "-w",
             "%{http_code}",
-            "--socks5-hostname",
-            f"{ctx.proxy_user}:{password}@{target}:{ctx.proxy_port}",
+            *proxy.argv,
             ctx.probe_url,
         ],
         timeout=20,
+        stdin=proxy.stdin,
     ).strip()
     prefix = f"{target}:{ctx.proxy_port} ->"
     if code == "200":
