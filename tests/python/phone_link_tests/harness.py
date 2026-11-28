@@ -33,6 +33,10 @@ from typing import ClassVar
 # tests/python/phone_link_tests/harness.py -> the checkout (or the store copy).
 ROOT = Path(__file__).resolve().parents[3]
 DOCTOR = ROOT / "bin" / "phone-doctor"
+BIN = ROOT / "bin"
+# The commands under test import the checkout's package; a suite that runs
+# Python directly (the adb suites do) passes this as its PYTHONPATH.
+PYTHONPATH = str(ROOT / "lib" / "python")
 
 BASH = os.environ.get("BASH") or shutil.which("bash") or "/bin/bash"
 
@@ -152,6 +156,20 @@ class Sandbox:
         """Run ``bin/phone-doctor ARGS`` with the sandbox environment."""
         return self.execute([BASH, str(DOCTOR), *args], env=env)
 
+    def run_command(
+        self,
+        name: str,
+        *args: str,
+        env: dict[str, str] | None = None,
+        new_session: bool = False,
+    ) -> Run:
+        """Run ``bin/NAME ARGS``, the shim every script ships as."""
+        return self.execute(
+            [BASH, str(BIN / name), *args],
+            env=env,
+            new_session=new_session,
+        )
+
     def run_python(
         self,
         code: str,
@@ -172,6 +190,7 @@ class Sandbox:
         env: dict[str, str] | None = None,
         stdin: str | None = None,
         timeout: float = 120,
+        new_session: bool = False,
     ) -> Run:
         merged = dict(self.env)
         if env:
@@ -184,6 +203,10 @@ class Sandbox:
             capture_output=True,
             text=True,
             timeout=timeout,
+            # A command that asks on /dev/tty must see no terminal, so the
+            # "no confirmation" paths are deterministic rather than depending
+            # on how the suite was started.
+            start_new_session=new_session,
         )
         return Run(tuple(argv), proc.returncode, proc.stdout, proc.stderr)
 
@@ -279,6 +302,26 @@ class Case(unittest.TestCase):
                 f"{description}\n"
                 f"  expected to contain: {text!r}\n"
                 f"  actual:              {actual!r}"
+            )
+
+    def assert_text_absent(self, actual: str, text: str, description: str) -> None:
+        self.checks += 1
+        if text in actual:
+            self.fail(
+                f"{description}\n"
+                f"  expected to omit: {text!r}\n"
+                f"  actual:           {actual!r}"
+            )
+
+    def assert_log_line(self, actual: str, line: str, description: str) -> None:
+        """The ``grep -qx`` of the shell suites: one whole line, not a prefix."""
+        self.checks += 1
+        if line not in actual.splitlines():
+            body = actual.rstrip("\n") or "<empty>"
+            self.fail(
+                f"{description}\n"
+                f"  expected a line: {line!r}\n"
+                f"  actual:\n{textwrap.indent(body, '    ')}"
             )
 
     @staticmethod

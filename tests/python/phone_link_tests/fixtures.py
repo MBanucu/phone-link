@@ -1,9 +1,14 @@
-"""The doctor suite's fixtures, in one place.
+"""The shared fixtures, in one place.
 
 ``install`` puts the fake commands and the secrets file in the sandbox;
 ``fresh_state`` writes the two transports, the AP, the app and the flake the
-way a healthy host has them, exactly as the shell suite's ``fresh_state`` did.
-A case then changes the one file it is about.
+way a healthy host has them, exactly as the doctor's shell suite did.  A case
+then changes the one file it is about.
+
+The adb and Wi-Fi fixtures below are the same idea for the seven suites ported
+from shell: each one installs only the stubs its command reads and writes the
+state file that command asks first, so no suite defines a second sandbox or
+another answer for ``adb``.
 """
 
 from __future__ import annotations
@@ -13,6 +18,24 @@ from .stubs import ANSWERS
 
 DEVICES = (
     "List of devices attached\nXPLO2EEA0001541\tdevice\n192.168.77.232:5555\tdevice\n"
+)
+DEVICES_ONE = "List of devices attached\nXPLO2EEA0001541\tdevice\n"
+PINNED = "192.168.77.232:5555\n10.244.108.165:5555\n"
+WIFI_STATUS_NOT_CONNECTED = "Wifi is enabled\nWifi is not connected\n"
+WIFI_STATUS_CONNECTED = (
+    'Wifi is enabled\nWifi is connected to "PhoneLink", frequency: 5180\n'
+)
+NETWORKS_SAVED = (
+    "Network Id      SSID                         Security type\n"
+    "0            FRITZ!Box 7530 XJ                wpa2-psk\n"
+    "0            FRITZ!Box 7530 XJ                wpa3-sae^\n"
+    "4            PhoneLink                        wpa2-psk\n"
+    "4            PhoneLink                        wpa3-sae^\n"
+)
+NETWORKS_AFTER_FORGET = (
+    "Network Id      SSID                         Security type\n"
+    "0            FRITZ!Box 7530 XJ                wpa2-psk\n"
+    "0            FRITZ!Box 7530 XJ                wpa3-sae^\n"
 )
 IPS = (
     "2: wlan0    inet 192.168.77.232/24 brd 192.168.77.255 scope global wlan0\n"
@@ -53,11 +76,16 @@ APP_STATE = (
 )
 
 
+def install_answers(sandbox: Sandbox, *names: str) -> None:
+    """Install NAME's logging stub and its shared answer."""
+    for name in names:
+        sandbox.stub(name)
+        sandbox.answer(name, ANSWERS[name])
+
+
 def install(sandbox: Sandbox) -> None:
     """The stubs every doctor case runs against, and the secrets file."""
-    for name, body in ANSWERS.items():
-        sandbox.stub(name)
-        sandbox.answer(name, body)
+    install_answers(sandbox, *ANSWERS)
     sandbox.secrets(
         "PHONE_SOCKS_PASS=pass\nPHONE_PIN=1234\nPHONE_AP_PASS=pass\n",
     )
@@ -130,3 +158,154 @@ def fresh_state(sandbox: Sandbox) -> None:
     sandbox.write_log("ancestor", "no\n")
     sandbox.remove_log("remote_refs")
     sandbox.write_log("head_time", "200\n")
+
+
+# -- the adb suites ----------------------------------------------------
+
+
+def adb_serial(sandbox: Sandbox) -> None:
+    """One phone, no mDNS: the serial resolution suite's starting point."""
+    sandbox.env["PHONE_ADB_MDNS"] = "0"
+    install_answers(sandbox, "adb")
+    fresh_adb_serial(sandbox)
+
+
+def fresh_adb_serial(sandbox: Sandbox) -> None:
+    """No attached device and no serial map, as the shell ``fresh`` left it."""
+    sandbox.write_log("devices", "List of devices attached\n")
+    sandbox.remove_log("serialno")
+    sandbox.remove_log("connected")
+
+
+def listed(sandbox: Sandbox, devices: str) -> None:
+    """What ``adb devices`` reports, with the state column already written."""
+    body = f"{devices}\n" if devices else ""
+    sandbox.write_log("devices", f"List of devices attached\n{body}")
+
+
+def serials(sandbox: Sandbox, *pairs: tuple[str, str]) -> None:
+    """The hardware serial (ro.serialno) each transport reports."""
+    sandbox.write_log(
+        "serialno",
+        "".join(f"{transport}\t{hardware}\n" for transport, hardware in pairs),
+    )
+
+
+def adb_mdns(sandbox: Sandbox) -> None:
+    """adb plus avahi: the rediscovery suite's starting point."""
+    sandbox.env["PHONE_ADB_MDNS"] = "1"
+    install_answers(sandbox, "adb", "avahi-browse")
+    fresh_adb_mdns(sandbox)
+
+
+def fresh_adb_mdns(sandbox: Sandbox) -> None:
+    """One USB transport, nothing advertised, nothing connected."""
+    sandbox.write_log("devices", DEVICES_ONE)
+    sandbox.touch_log("avahi")
+    sandbox.touch_log("avahi_calls")
+    sandbox.touch_log("connected")
+    sandbox.touch_log("connect.log")
+    sandbox.touch_log("shell.log")
+    sandbox.remove_log("connect_ok")
+    sandbox.remove_log("drop")
+    sandbox.remove_log("deny")
+    sandbox.remove_log("list_connected")
+    sandbox.remove_log("tls_port")
+
+
+def unpinned(sandbox: Sandbox) -> None:
+    """A phone whose adbd never answered on its pinned port."""
+    sandbox.write_log("deny", PINNED)
+
+
+def advertise(sandbox: Sandbox, *endpoints: tuple[str, str]) -> None:
+    """The ``_adb-tls-connect._tcp`` records avahi-browse -rtp prints."""
+    records = "".join(
+        "=;wlp110s0;IPv4;adb-XPLO2EEA0001541-D1gkYk;_adb-tls-connect._tcp;"
+        f'local;Android.local;{host};{port};"v=ADB_SECURE_SERVICE_VERSION"\n'
+        for host, port in endpoints
+    )
+    sandbox.write_log("avahi", records)
+
+
+def adb_wifi(sandbox: Sandbox) -> None:
+    """adb plus avahi for phone-adb-wifi, with no wait on the adbd restart."""
+    sandbox.env["PHONE_ADB_MDNS"] = "0"
+    sandbox.env["PHONE_ADB_POLL"] = "0"
+    install_answers(sandbox, "adb", "avahi-browse")
+    fresh_adb_wifi(sandbox)
+
+
+def fresh_adb_wifi(sandbox: Sandbox) -> None:
+    """Wireless debugging off, nothing on the legacy port, one TLS service."""
+    sandbox.write_log("devices", DEVICES_ONE)
+    sandbox.write_log("wifi_enabled", "0\n")
+    sandbox.write_log("tcp_port", "")
+    sandbox.write_log("tls_port", "43571")
+    sandbox.write_log("deny", PINNED)
+    sandbox.touch_log("connected")
+    sandbox.touch_log("list_connected")
+    sandbox.remove_log("actions")
+    sandbox.remove_log("connect_ok")
+
+
+# -- the Wi-Fi command suites -----------------------------------------
+
+
+def wifi_connect(sandbox: Sandbox) -> None:
+    """The Wi-Fi client with a stored passphrase and no tty to prompt on."""
+    sandbox.env["PHONE_ADB_MDNS"] = "0"
+    sandbox.env["PHONE_AP_PASS"] = "ap-secret"
+    sandbox.env["PHONE_SECRETS"] = str(sandbox.root / "absent-secrets")
+    install_answers(sandbox, "adb")
+    fresh_wifi_connect(sandbox)
+
+
+def fresh_wifi_connect(sandbox: Sandbox) -> None:
+    sandbox.write_log("devices", DEVICES_ONE)
+    sandbox.write_log("status", WIFI_STATUS_NOT_CONNECTED)
+    sandbox.write_log("pass", "ap-secret\n")
+    sandbox.remove_log("actions")
+
+
+def wifi_connected(sandbox: Sandbox) -> None:
+    """The association a successful ``phone-wifi-connect`` left behind."""
+    sandbox.write_log("status", WIFI_STATUS_CONNECTED)
+
+
+def wifi_enable(sandbox: Sandbox) -> None:
+    """The radio's state, which ``phone-wifi-enable`` reads and writes."""
+    sandbox.env["PHONE_ADB_MDNS"] = "0"
+    install_answers(sandbox, "adb")
+    fresh_wifi_enable(sandbox)
+
+
+def fresh_wifi_enable(sandbox: Sandbox) -> None:
+    sandbox.write_log("devices", DEVICES_ONE)
+    sandbox.write_log("wifi_on", "1\n")
+    sandbox.remove_log("actions")
+    sandbox.remove_log("wifi_stuck")
+
+
+def wifi_forget(sandbox: Sandbox) -> None:
+    """The saved-network table ``phone-wifi-forget`` reads and rewrites."""
+    sandbox.env["PHONE_ADB_MDNS"] = "0"
+    install_answers(sandbox, "adb")
+    sandbox.write_log("devices", DEVICES_ONE)
+    sandbox.write_log("networks", NETWORKS_SAVED)
+    sandbox.remove_log("actions")
+
+
+def wifi_networks(sandbox: Sandbox, table: str) -> None:
+    """A saved-network table, usually the one a previous case left."""
+    sandbox.write_log("networks", table)
+
+
+def wifi_reconnect(sandbox: Sandbox) -> None:
+    """The two Android globals ``phone-wifi-reconnect`` applies."""
+    sandbox.env["PHONE_ADB_MDNS"] = "0"
+    install_answers(sandbox, "adb")
+    sandbox.write_log("devices", DEVICES_ONE)
+    sandbox.write_log("avoid", "0\n")
+    sandbox.write_log("always", "1\n")
+    sandbox.remove_log("adb.log")
