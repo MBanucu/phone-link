@@ -22,7 +22,7 @@ it stays the one owner of them.
 | live repair harness | `phone-link` | [`tests/live/doctor-fix-proxy.sh`](../tests/live/doctor-fix-proxy.sh) |
 | live panel/contract harness | `phone-link-proxy` | `tests/live/proxy-app.sh` |
 | test-build package and port | shared convention | `org.phonelink.proxy.test` on port 18080, produced by the app's `build.sh` and used by both harnesses |
-| live phone plumbing | `phone-link-proxy` | `tests/live/phone.sh`; this repo's harness sources `lib/phone-net.sh` instead |
+| live phone plumbing | `phone-link-proxy` | `tests/live/phone.sh`; this repo's harness sources `tests/live/lib/phone-net.sh` instead |
 
 The two live harnesses share the test-build convention on purpose: the daily
 app (`org.phonelink.proxy`) keeps its saved proxies, listener and port, so a

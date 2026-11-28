@@ -28,7 +28,7 @@ usage: tests/check.sh <target>
   --help         this text
 
   format         nixfmt-clean flake.nix, modules/*.nix and tests/module/*.nix
-  shellcheck     bin/, lib/*.sh and every *.sh under tests/ at warning level
+  shellcheck     bin/ and every *.sh under tests/ at warning level
   python         compile every module under lib/python/ without importing it
   python-lint    ruff check, ruff format --check and mypy over lib/python/ and tests/python/
   python-tests   the migrated Python suite under tests/python/
@@ -49,7 +49,7 @@ list_targets() {
     fast 'format, shellcheck, python, python-lint, python-tests, module and script' \
     all 'nix flake check, the full gate (includes the GUI)' \
     format 'nixfmt-clean flake.nix, modules/*.nix and tests/module/*.nix' \
-    shellcheck 'bin/, lib/*.sh and every *.sh under tests/ at warning level' \
+    shellcheck 'bin/ and every *.sh under tests/ at warning level' \
     python 'compile every module under lib/python/ without importing it' \
     python-lint 'ruff check, ruff format --check and mypy over lib/python/ and tests/python/' \
     python-tests 'the migrated Python suite under tests/python/' \

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Shared helpers for the phone-network scripts in ../bin.
+# Shared helpers for the live harness in tests/live.
 #
-# Source it from a script:
-#   . "$(dirname -- "$0")/../lib/phone-net.sh"
+# Source it from a script in the directory above:
+#   . "$(dirname -- "$0")/lib/phone-net.sh"
 #
 # Every value can be overridden from the environment, which keeps the scripts
 # usable if the phone, the SSID or the AP subnet ever change.

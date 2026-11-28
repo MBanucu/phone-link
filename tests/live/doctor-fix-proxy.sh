@@ -30,7 +30,8 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=$ROOT/bin
 export PATH="$BIN:$PATH"
-. "$ROOT/lib/phone-net.sh"
+# shellcheck source=tests/live/lib/phone-net.sh
+. "$ROOT/tests/live/lib/phone-net.sh"
 
 doctor=${PHONE_DOCTOR:-$BIN/phone-doctor}
 fixer=${PHONE_DOCTOR_FIX:-$BIN/phone-doctor-fix}
@@ -39,9 +40,10 @@ ap_if=${PHONE_AP_IF:-wlp110s0}
 # The test build, so breaking the setup costs the phone nothing: the daily app
 # keeps its saved proxies, its listener and its port. The fixer installs the APK
 # that belongs to this package (`phone.app_apk()`), so "reinstall the app"
-# means the test one. `lib/phone-net.sh` has already filled in the daily package
-# by the time this runs, so the value is set, not defaulted — PHONE_LIVE_PKG
-# names another package for a like-for-like run, and the daily one is refused.
+# means the test one. `tests/live/lib/phone-net.sh` has already filled in the
+# daily package by the time this runs, so the value is set, not defaulted —
+# PHONE_LIVE_PKG names another package for a like-for-like run, and the daily
+# one is refused.
 daily_pkg=${PHONE_DAILY_PKG:-org.phonelink.proxy}
 live_pkg=${PHONE_LIVE_PKG:-org.phonelink.proxy.test}
 if [ "$live_pkg" = "$daily_pkg" ]; then

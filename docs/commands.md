@@ -16,7 +16,7 @@ output: commands, the decisions a unit makes, harnesses.
 Shell is only three things: the generated `bin/` shims, an `ExecStart` hook that
 `exec`s one Python module, and Nix activation snippets.
 
-A new `lib/*.sh` over about 40 lines, or a new `tests/*.test.sh`, needs an issue
+A new shell file over about 40 lines, or a new `tests/*.test.sh`, needs an issue
 saying why Python is not the answer. The files already there are migrated under
 #116 and #117, not expanded.
 
@@ -62,9 +62,9 @@ every other script.
 
 `phone_link.settings` reads `PHONE_*`, then the module's non-secret
 `/etc/phone-link/env`, then the built-in default — the same env-first precedence
-as `lib/phone-net.sh`. The root-only secrets (`PHONE_PIN`, `PHONE_AP_PASS`) are
-read separately by `phone_link.phone`. A new command uses these helpers, and
-`phone_link.shell`, rather than inventing another lookup.
+as `tests/live/lib/phone-net.sh`. The root-only secrets (`PHONE_PIN`,
+`PHONE_AP_PASS`) are read separately by `phone_link.phone`. A new command uses
+these helpers, and `phone_link.shell`, rather than inventing another lookup.
 
 ## The `PHONE_LINK_SHIM` escalation contract
 

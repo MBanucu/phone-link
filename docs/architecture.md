@@ -7,7 +7,7 @@ flags live in the [options page](options.md), not here.
 ## Layers
 
 ```text
-flake.nix  →  modules/*.nix  →  lib/python/* + lib/*.sh  →  bin/*  →  tests/  →  docs/
+flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  docs/
 ```
 
 - `flake.nix` — the only entry point: `packages`, `nixosModules` (its `default`
@@ -23,8 +23,8 @@ flake.nix  →  modules/*.nix  →  lib/python/* + lib/*.sh  →  bin/*  →  te
   `python/phone_doctor/` the checker (one module per symptom group),
   `python/phone_link_gui/` the GTK4 panel, and `python/phone_link/unit/` the
   decisions the systemd units run (tunnel toggle, AP rejoin, 2.4 GHz fallback,
-  hairpin fail-open); `lib/*.sh` is `phone-net.sh`, the settings file the live
-  harness still sources.
+  hairpin fail-open). The live harness keeps its own settings in
+  `tests/live/lib/phone-net.sh`; nothing under `lib/` is shell.
 - `bin/` — one shim per command. A shim only resolves `PYTHONPATH` and hands
   over to `phone_link.commands`; the implementation is never here.
 - `pyproject.toml` — tooling only, no build: the ruff rule set (the default
@@ -52,8 +52,8 @@ flake.nix  →  modules/*.nix  →  lib/python/* + lib/*.sh  →  bin/*  →  te
 | Change the proxy install | `lib/python/phone_link/commands/install.py` (`phone_proxy_install`); the app itself is `MBanucu/phone-link-proxy` | `bash tests/phone-proxy-install.test.sh` |
 
 [`nix build .#checks.x86_64-linux.format`](checks.md) guards the Nix files,
-[`shellcheck`](checks.md) guards `bin/`, `lib/*.sh` and every `*.sh` under
-`tests/`, [`python`](checks.md) compiles `lib/python/`, and
+[`shellcheck`](checks.md) guards `bin/` and every `*.sh` under `tests/`,
+[`python`](checks.md) compiles `lib/python/`, and
 [`python-lint`](checks.md) runs ruff and mypy over it against `pyproject.toml`.
 Every suite also
 runs through the `script` check inside `nix flake check`; [checks.md](checks.md)

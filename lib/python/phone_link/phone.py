@@ -1,8 +1,8 @@
 """Phone-side helpers: adb transports, addresses, secrets and proxy probes.
 
-The same helpers lib/phone-net.sh provides for the bash scripts, so a command
-that moves from one language to the other keeps the behaviour it had: one
-serial for "any attached phone", one for a network transport, and the proxy
+The same helpers tests/live/lib/phone-net.sh provides for the live harness, so
+a command that moves from one language to the other keeps the behaviour it had:
+one serial for "any attached phone", one for a network transport, and the proxy
 password read from the root-only secrets file with the same failure message.
 """
 

@@ -1,11 +1,11 @@
 """Environment-backed settings shared by the commands.
 
-Mirrors lib/phone-net.sh: every value comes from the environment when set, then
-from the non-secret file the NixOS module writes (``/etc/phone-link/env``), and
-falls back to the same built-in default.  A command therefore behaves the same
-whether it is started from a shell, the GUI or a Nix store wrapper, and a
-deployment that sets a non-default ``phoneLink`` option no longer needs to
-repeat it in the environment.
+Mirrors tests/live/lib/phone-net.sh: every value comes from the environment
+when set, then from the non-secret file the NixOS module writes
+(``/etc/phone-link/env``), and falls back to the same built-in default.  A
+command therefore behaves the same whether it is started from a shell, the GUI
+or a Nix store wrapper, and a deployment that sets a non-default ``phoneLink``
+option no longer needs to repeat it in the environment.
 """
 
 from __future__ import annotations

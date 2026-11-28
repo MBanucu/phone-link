@@ -56,8 +56,8 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=$ROOT/bin
 export PATH="$BIN:$PATH"
-# shellcheck source=../../lib/phone-net.sh
-. "$ROOT/lib/phone-net.sh"
+# shellcheck source=tests/live/lib/phone-net.sh
+. "$ROOT/tests/live/lib/phone-net.sh"
 
 ADB=${PHONE_MEASURE_ADB:-adb}
 CURL=${PHONE_MEASURE_CURL:-curl}
