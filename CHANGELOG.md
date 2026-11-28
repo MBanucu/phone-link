@@ -27,6 +27,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   #136, the old `lib/*.sh` wording named a path that could not exist. The
   shellcheck file list now reads `lib/` the way it reads `tests/`, so a future
   top-level `lib/*.sh` is linted instead of escaping the check silently (#146).
+- The adb and Wi-Fi suites run on the Python harness (#139).
+  `phone-adb-serial`, `phone-adb-mdns`, `phone-adb-wifi` and
+  `phone-wifi-connect`, `phone-wifi-enable`, `phone-wifi-forget`,
+  `phone-wifi-reconnect` are now `test_adb_*.py` and `test_wifi_*.py` in
+  `tests/python/phone_link_tests`, case for case: the same 66 cases and 140
+  assertions, and a failed one prints the command, the exit status and the
+  whole output. The shared stub sandbox grew the adb `devices`/`connect`/
+  `tcpip`/`get-state`/`shell` answers (including `getprop`, `settings` and
+  `cmd wifi`), the avahi record for a TLS port, and the saved-network, radio
+  and global-setting fixtures, so there is no second harness and no per-module
+  fixture. `phone-wifi-concurrency` stays in shell until #133 deletes it with
+  the hotspot topology.
 
 ## [0.20.2] - 2026-11-28
 

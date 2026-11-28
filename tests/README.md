@@ -11,8 +11,8 @@ Every shell suite is a `tests/*.test.sh` file. `tests/run` finds them, and the
 flake's `script` check calls the same runner over the same glob, so a shell
 suite outside `tests/*.test.sh` does not run in CI. `tests/run --list` prints
 what a selection would run. The suites already ported live under
-`tests/python/` and run as the `python-tests` check; `phone-doctor` is the
-first, and its section below says so.
+`tests/python/` and run as the `python-tests` check: the doctor and, since
+#139, the seven adb and Wi-Fi suites. Their sections below say so.
 
 ## Which suite for this change?
 
@@ -32,10 +32,6 @@ command is usually the first one to run.
 | `phone-ap-failopen` | a dead tunnel drops the hairpin and leaves the AP drop, without rewriting nft twice | `lib/python/phone_link/unit/ap_failopen.py` |
 | `phone-ap-fallback` | the one 2.4 GHz attempt changes only band/channel/width, records the reason, and waits at boot | `lib/python/phone_link/unit/ap_fallback.py` |
 | `phone-ap-regdomain` | channel 149 is passive-only in country 00 and allowed in DE, for the command and the doctor | `lib/python/phone_link/regdomain.py` |
-| `phone-wifi-connect` | a saved network is joined with the passphrase the handler expects | `bin/phone-wifi-connect` |
-| `phone-wifi-enable` | the radio is enabled and polled until it reports on | `bin/phone-wifi-enable` |
-| `phone-wifi-forget` | exactly the named saved network is forgotten | `bin/phone-wifi-forget` |
-| `phone-wifi-reconnect` | the two global Wi-Fi settings are checked, applied and read back | `bin/phone-wifi-reconnect` |
 | `phone-wifi-concurrency` | the recorded wifi/status/ip dumps are parsed for the concurrency report | `bin/phone-wifi-concurrency` |
 | `phone-usb-tether-check` | host routes and the phone side agree that USB tethering works | `bin/phone-usb-tether-check` |
 | `phone-usb-tether-default` | `svc usb setFunctions` is applied and read back | `bin/phone-usb-tether-default` |
@@ -70,9 +66,22 @@ command is usually the first one to run.
 | `phone-proxy-battery-whitelist` | the app is put on the device-idle whitelist, read-only under `--check` | `bin/phone-proxy-battery-whitelist` |
 | `phone-fix-apk` | a stand-in build is copied into the cache and a wrong checksum is rejected | `bin/phone-fix-apk` |
 | `phone-link-uninstall` | the AP, proxy, cache and generated profiles are removed in the documented order | `bin/phone-link-uninstall` |
-| `phone-adb-serial` | PHONE_SERIAL wins, two devices are an error, and a missing `-s` gets the resolved serial | `lib/python/phone_link/adb.py` |
-| `phone-adb-mdns` | a pinned adbd port is tried first and mDNS rediscovers the wireless-debugging port | `lib/python/phone_link/adb.py` |
-| `phone-adb-wifi` | wireless debugging is enabled through settings/props and one advertised TLS service | `bin/phone-adb-wifi` |
+
+### adb and Wi-Fi
+
+These seven suites are Python now, in
+`tests/python/phone_link_tests/test_adb_*.py` and `test_wifi_*.py` (the
+`python-tests` check). The table names the module and what it proves.
+
+| Suite | Proves | Guards |
+| --- | --- | --- |
+| `test_adb_serial.py` | PHONE_SERIAL wins, two devices are an error, and a missing `-s` gets the resolved serial | `lib/python/phone_link/adb.py` |
+| `test_adb_mdns.py` | a pinned adbd port is tried first and mDNS rediscovers the wireless-debugging port | `lib/python/phone_link/adb.py` |
+| `test_adb_wifi.py` | wireless debugging is enabled through settings/props and one advertised TLS service | `bin/phone-adb-wifi` |
+| `test_wifi_connect.py` | a saved network is joined with the passphrase the handler expects | `bin/phone-wifi-connect` |
+| `test_wifi_enable.py` | the radio is enabled and polled until it reports on | `bin/phone-wifi-enable` |
+| `test_wifi_forget.py` | exactly the named saved network is forgotten | `bin/phone-wifi-forget` |
+| `test_wifi_reconnect.py` | the two global Wi-Fi settings are checked, applied and read back | `bin/phone-wifi-reconnect` |
 
 ### Doctor
 
