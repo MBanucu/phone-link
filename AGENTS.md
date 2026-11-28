@@ -44,7 +44,7 @@ rules the work here has settled into, not a style guide.
 - **Shell stops at the edges.** Python carries anything with branching, state,
   parsing, retries or structured output — commands, the decisions a unit makes,
   harnesses. Shell is only the generated `bin/` shims, an `ExecStart` hook that
-  `exec`s one Python module, and Nix activation snippets. A new `lib/*.sh` over
+  `exec`s one Python module, and Nix activation snippets. A new shell file over
   about 40 lines, or a new `tests/*.test.sh`, needs an issue saying why Python
   is not the answer; `docs/commands.md` has the detail and names
   `tests/check.sh` as the one sanctioned large shell file.

@@ -279,9 +279,11 @@
               '';
 
           # Everything a user or a maintainer runs: the entry points, then every
-          # tracked script under tests/ — the suites, the shared harness,
-          # check-timings.sh, the live runbooks and their settings. The test list
-          # is read from the directory so a new suite cannot be forgotten.
+          # tracked shell script under tests/ — the suites, the shared harness,
+          # check-timings.sh, the live runbooks and their settings — and any
+          # top-level lib/*.sh. Both lists are read from the directory, so a new
+          # suite or a new lib script cannot be forgotten; lib/ holds no shell
+          # today, and a future one is linted instead of escaping silently.
           shellcheck =
             pkgs.runCommand "phone-link-shellcheck"
               {
@@ -290,7 +292,9 @@
               ''
                 shellcheck -S warning ${./bin}/* ${./tests/run} ${
                   lib.escapeShellArgs (
-                    lib.filter (path: lib.hasSuffix ".sh" (toString path)) (lib.filesystem.listFilesRecursive ./tests)
+                    lib.filter (path: lib.hasSuffix ".sh" (toString path)) (
+                      lib.filesystem.listFilesRecursive ./tests ++ lib.filesystem.listFilesRecursive ./lib
+                    )
                   )
                 }
                 touch $out

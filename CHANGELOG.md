@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   source it. The package no longer installs a copy at
   `share/phone-link/lib/phone-net.sh`, so production shell is only the generated
   `bin/` shims and the `ExecStart` hooks, as #120 intended.
+- `AGENTS.md` and `docs/commands.md` share one sentence for the shell budget: a
+  new shell file over about 40 lines, or a new `tests/*.test.sh`, needs an
+  issue saying why Python is not the answer. With `lib/` holding no shell after
+  #136, the old `lib/*.sh` wording named a path that could not exist. The
+  shellcheck file list now reads `lib/` the way it reads `tests/`, so a future
+  top-level `lib/*.sh` is linted instead of escaping the check silently (#146).
 
 ## [0.20.2] - 2026-11-28
 
