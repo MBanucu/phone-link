@@ -148,8 +148,21 @@ class Sandbox:
         self.write_script(self.bin / f".{name}.answer", f"#!{BASH}\n{body}")
 
     def write_script(self, path: Path, text: str) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         path.chmod(0o755)
+
+    def write_file(self, path: Path, text: str, mode: int = 0o644) -> None:
+        """Write one fixture file, creating its parent directory."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        path.chmod(mode)
+
+    def read_file(self, path: Path) -> str:
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            return ""
 
     # -- commands ------------------------------------------------------
     def run(self, *args: str, env: dict[str, str] | None = None) -> Run:
@@ -169,6 +182,10 @@ class Sandbox:
             env=env,
             new_session=new_session,
         )
+
+    def run_bin(self, name: str, *args: str, env: dict[str, str] | None = None) -> Run:
+        """Run ``bin/NAME ARGS`` with the sandbox environment."""
+        return self.run_command(name, *args, env=env)
 
     def run_python(
         self,
@@ -199,7 +216,7 @@ class Sandbox:
             argv,
             cwd=self.root,
             env=merged,
-            input=stdin,
+            input="" if stdin is None else stdin,
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -322,6 +339,30 @@ class Case(unittest.TestCase):
                 f"{description}\n"
                 f"  expected a line: {line!r}\n"
                 f"  actual:\n{textwrap.indent(body, '    ')}"
+            )
+
+    def assert_true(self, condition: bool, description: str) -> None:
+        """One fact the shell asserted with ``[ … ]`` and an ok/bad pair."""
+        self.checks += 1
+        if not condition:
+            self.fail(description)
+
+    def assert_false(self, condition: bool, description: str) -> None:
+        self.checks += 1
+        if condition:
+            self.fail(description)
+
+    def assert_run(self, run: Run, condition: bool, description: str) -> None:
+        """A fact about RUN's output, explained like the other assertions."""
+        self.checks += 1
+        if not condition:
+            self.fail(
+                self._failure(
+                    run,
+                    description,
+                    "the condition to hold",
+                    "it did not hold",
+                )
             )
 
     @staticmethod

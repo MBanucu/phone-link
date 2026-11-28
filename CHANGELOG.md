@@ -39,6 +39,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and global-setting fixtures, so there is no second harness and no per-module
   fixture. `phone-wifi-concurrency` stays in shell until #133 deletes it with
   the hotspot topology.
+- The twelve proxy command suites run on the Python harness (#137).  The
+  2,663 lines of shell in `tests/phone-proxy-*.test.sh` were eleven copies of
+  a stub `adb`/`curl` sandbox, each with its own fixture spellings; they are
+  now `tests/python/phone_link_tests/test_proxy_*.py`, one module per command
+  (battery-whitelist, boot, contract, data-clear, install, list, setup, start,
+  stop, switch, transfer, uninstall).  The same 396 assertions across 112
+  cases run against the shared `harness.py`/`stubs.py` sandbox, so a failure
+  prints the command, the exit status and the output instead of a bare
+  `grep`.  `test_case_inventory` in each module freezes its shell section,
+  case and assertion counts, and the twelve shell files are gone.
 
 ### Removed
 

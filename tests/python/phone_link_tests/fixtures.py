@@ -5,16 +5,20 @@
 way a healthy host has them, exactly as the doctor's shell suite did.  A case
 then changes the one file it is about.
 
-The adb and Wi-Fi fixtures below are the same idea for the seven suites ported
-from shell: each one installs only the stubs its command reads and writes the
-state file that command asks first, so no suite defines a second sandbox or
-another answer for ``adb``.
+The adb, Wi-Fi and proxy fixtures below are the same idea for the suites
+ported from shell: each one installs only the stubs its command reads and
+writes the state file that command asks first, so no suite defines a second
+sandbox or another answer for ``adb``.
 """
 
 from __future__ import annotations
 
-from .harness import Sandbox
-from .stubs import ANSWERS
+import json
+import re
+from typing import Any
+
+from .harness import BASH, Case, Run, Sandbox
+from .stubs import ANSWERS, PROXY_STUBS
 
 DEVICES = (
     "List of devices attached\nXPLO2EEA0001541\tdevice\n192.168.77.232:5555\tdevice\n"
@@ -309,3 +313,158 @@ def wifi_reconnect(sandbox: Sandbox) -> None:
     sandbox.write_log("avoid", "0\n")
     sandbox.write_log("always", "1\n")
     sandbox.remove_log("adb.log")
+
+
+# -- the proxy command suites ---------------------------------------------
+
+PROXY_DEVICES = "List of devices attached\nXPLO2EEA0001541\tdevice\n"
+TEST_DEVICES = "List of devices attached\nTESTPHONE\tdevice\n\n"
+PROXY_IPS = "2: wlan0    inet 192.168.77.232/24 brd 192.168.77.255 scope global wlan0\n"
+PROXY_PM = "package:/data/app/base.apk\n"
+
+
+def proxy_document() -> str:
+    """The app's ProfileDocument, exactly as the shell suites wrote it."""
+    return (
+        '{"app": "phone-link-proxy", "version": 1, "in_use": "daily", '
+        '"selected": "daily",\n'
+        ' "active": {"name": "daily", "port": 1080, "max_connections": 256, '
+        '"user": "proxy",\n'
+        '            "password": "dummy-pass", "ssid": "PhoneLink", '
+        '"anonymous": false,\n'
+        '            "any_network": false, "auto_start": true, '
+        '"adb_wifi": true,\n'
+        '            "wifi_lock": false, "tile": false},\n'
+        ' "saved": [{"name": "daily", "port": 1080, "max_connections": 256, '
+        '"user": "proxy",\n'
+        '            "password": "dummy-pass", "ssid": "PhoneLink", '
+        '"anonymous": false,\n'
+        '            "any_network": false, "auto_start": true, '
+        '"adb_wifi": true,\n'
+        '            "wifi_lock": false, "tile": false}]}\n'
+    )
+
+
+# The fake device: accept the one connection adb forward delivers, check the
+# one-time token, and answer EXPORT/IMPORT the way ProfileTransfer does.
+PROXY_DEVICE = """\
+import os
+import socket
+import sys
+
+log, mode = sys.argv[1], sys.argv[2]
+server = socket.socket()
+server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+server.bind(("127.0.0.1", 0))
+server.listen(1)
+with open(os.path.join(log, "local_port"), "w") as handle:
+    handle.write(str(server.getsockname()[1]))
+
+conn, _ = server.accept()
+with conn:
+    stream = conn.makefile("rb")
+    token = open(os.path.join(log, "token")).read().strip()
+    hello = stream.readline().decode("ascii", "replace").strip()
+    if hello != "PLX1 " + token:
+        conn.sendall(b"ERR bad-token the token does not match this transfer\\n")
+        raise SystemExit(0)
+    if mode == "export":
+        body = open(os.path.join(log, "doc.json"), "rb").read()
+        conn.sendall(b"OK %d\\n" % len(body) + body)
+    else:
+        header = stream.readline().decode("ascii", "replace").split()
+        length = int(header[1])
+        body = stream.read(length)
+        with open(os.path.join(log, "imported.json"), "wb") as handle:
+            handle.write(body)
+        count = int(open(os.path.join(log, "import_count")).read().strip())
+        conn.sendall(b"OK %d\\n" % count)
+"""
+
+
+def _python() -> str:
+    import sys
+
+    return sys.executable or "python3"
+
+
+def bash() -> str:
+    """The bash a fixture's helper script should name."""
+    return BASH
+
+
+def proxy_install(sandbox: Sandbox) -> None:
+    """The proxy suite's stubs, secrets and per-run environment."""
+    for name, body in PROXY_STUBS.items():
+        sandbox.stub(name)
+        sandbox.answer(name, body)
+    sandbox.secrets("PHONE_SOCKS_PASS=s3cret\n")
+    sandbox.write_script(sandbox.log / "device.py", f"#!{_python()}\n{PROXY_DEVICE}")
+    sandbox.env.update(
+        {
+            "PHONE_APK_DIR": str(sandbox.cache),
+            "PHONE_PROXY_BACKUP": str(sandbox.root / "backup.json"),
+            "PHONE_PROXY_TRANSFER_WAIT": "0",
+            "PHONE_PROXY_WAIT": "0",
+            "PHONE_PROXY_SETTLE": "0",
+        }
+    )
+
+
+def proxy_app(
+    sandbox: Sandbox,
+    *,
+    devices: str = PROXY_DEVICES,
+    installed: bool = True,
+    pm: bool | str = True,
+    version: str = "1.7.4",
+    dump: str = "",
+    state: str | None = None,
+    ips: str = PROXY_IPS,
+    whitelisted: bool = False,
+) -> None:
+    """The fake phone's files: what is attached, installed, saved and running."""
+    sandbox.write_log("devices", devices)
+    if installed:
+        sandbox.touch_log("installed")
+    if isinstance(pm, str):
+        sandbox.write_log("pm", pm)
+    elif pm and installed:
+        sandbox.write_log("pm", PROXY_PM)
+    sandbox.write_log("version", f"{version}\n")
+    sandbox.write_log("dump", dump)
+    if state is not None:
+        sandbox.write_log("state", state)
+    else:
+        sandbox.remove_log("state")
+    sandbox.write_log("ips", ips)
+    if whitelisted:
+        sandbox.touch_log("whitelisted")
+    else:
+        sandbox.remove_log("whitelisted")
+
+
+class ProxyCase(Case):
+    """A proxy command suite: the shared stubs and one command runner."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        proxy_install(self.sandbox)
+
+    def run_proxy(
+        self, name: str, *args: str, env: dict[str, str] | None = None
+    ) -> Run:
+        return self.sandbox.run_bin(name, *args, env=env)
+
+    def json_stdout(self, run: Run) -> Any:
+        try:
+            return json.loads(run.stdout)
+        except json.JSONDecodeError:
+            self.fail(f"stdout is not JSON:\n{run.stdout}\n{run.stderr}")
+
+    def line_of(self, name: str, pattern: str) -> int:
+        """The 1-based line in log/NAME matching PATTERN, or 0."""
+        for number, line in enumerate(self.sandbox.read_log(name).splitlines(), 1):
+            if re.search(pattern, line):
+                return number
+        return 0

@@ -47,9 +47,9 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
 | Change the hairpin or fail-open | `modules/phone-link/options/ap.nix` (`ap.uplink`, the `ap.*Rules` values) and `derived.nix` (the rulesets); `modules/phone-link-failopen.nix` + `lib/python/phone_link/unit/ap_failopen.py` for the watchdog | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-ap-failopen.test.sh` |
 | Change or add a command | `lib/python/phone_link/commands/<group>.py`, then one `Action` in `actions.py` (its `module:function`, usage, docs row and flags); `registry_gen --write` writes the shim, `COMMANDS` entry and docs row. Full recipe in [commands](commands.md) | `bash tests/<name>.test.sh`, plus `nix build .#checks.x86_64-linux.registry` |
 | Change a module option | `modules/phone-link/options/<group>.nix` (or `options/ap.nix` for `ap.*` and its rulesets); document it in the [options table](options.md) | `nix build .#checks.x86_64-linux.module` |
-| Add or change a test | `tests/python/phone_link_tests/test_<name>.py` for a suite already ported (`test_doctor.py`), otherwise `tests/<name>.test.sh` until it is | the suite itself; then `bash tests/check.sh fast` for the cheap set |
+| Add or change a test | `tests/python/phone_link_tests/test_<name>.py` for a suite already ported (`test_doctor.py`, the `test_proxy_*.py` modules), otherwise `tests/<name>.test.sh` until it is | the suite itself; then `bash tests/check.sh fast` for the cheap set |
 | Change the GUI | `lib/python/phone_link_gui/app.py` (pages beside it); argv still comes from `lib/python/phone_link/actions.py` | `nix build .#checks.x86_64-linux.gui` and `.#checks.x86_64-linux.gui-registry` |
-| Change the proxy install | `lib/python/phone_link/commands/install.py` (`phone_proxy_install`); the app itself is `MBanucu/phone-link-proxy` | `bash tests/phone-proxy-install.test.sh` |
+| Change the proxy install | `lib/python/phone_link/commands/install.py` (`phone_proxy_install`); the app itself is `MBanucu/phone-link-proxy` | `python3 -m unittest tests.python.phone_link_tests.test_proxy_install` |
 
 [`nix build .#checks.x86_64-linux.format`](checks.md) guards the Nix files,
 [`shellcheck`](checks.md) guards `bin/` and every `*.sh` under `tests/`,
