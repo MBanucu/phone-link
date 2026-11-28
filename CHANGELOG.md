@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `docs/ap-topology.md` is a decision record instead of a menu (#134). It opens
+  with the chosen topology — the laptop hosts `PhoneLink`, the phone joins as a
+  client, the proxy carries the laptop's traffic, and the hairpin
+  (`ap.uplink = "tunnel"`) keeps the AP validated so Android does not drop it —
+  and gives the external always-on AP (#37), the phone hotspot (#38) and the
+  cellular overlay (#40) one paragraph each with the reason and the closed
+  issue. The README, architecture, operations and phone-network pages link the
+  record; `phone-fix-internet`'s hotspot step stays documented as an emergency
+  bootstrap, not a topology.
 - `phone-ap-down` now only stops the access point and leaves the radio free: it
   no longer joins the phone's hotspot, and the `--client` flag is gone rather
   than kept as an alias (#133). The hotspot was the inverted topology #38

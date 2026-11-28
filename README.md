@@ -60,8 +60,8 @@ detail and the one-time setup are in
 [operations](docs/operations.md#install-the-module).
 
 The access point is local to this laptop: `phoneLink.ap.enable` declares the
-profile, its DHCP server and the forward drop. Why this is the only supported
-topology, and why an external always-on AP is not built, are in
+profile, its DHCP server and the forward drop. The chosen topology, the hairpin
+that keeps the AP validated, and the rejected alternatives are in
 [ap-topology](docs/ap-topology.md).
 
 A 5 GHz AP needs a regulatory country even when the laptop has not joined a
@@ -118,8 +118,8 @@ runs exactly that; `bash tests/check.sh --list` names every target.
   timing history
 - [docs/operations.md](docs/operations.md) — install detail, the laptop AP,
   one-time setup, uninstall and troubleshooting
-- [docs/ap-topology.md](docs/ap-topology.md) — the laptop-local AP, and why the
-  other topologies are not built
+- [docs/ap-topology.md](docs/ap-topology.md) — the chosen topology and the
+  rejected alternatives
 - [docs/phone-network.md](docs/phone-network.md) — measured behaviour, evidence
   and the traps
 - [docs/hairpin-measure.md](docs/hairpin-measure.md) — the before/after runbook

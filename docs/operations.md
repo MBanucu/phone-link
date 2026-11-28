@@ -338,7 +338,8 @@ SSID**), which the app documents as a test/escape hatch. Without one of those,
 The laptop is the access point and the phone is its Wi-Fi client. That is the
 only supported topology: the phone's own hotspot is not one, and is kept only
 as `phone-fix-internet`'s emergency bootstrap for fetching the APK when the
-tunnel and proxy are down.
+tunnel and proxy are down. [ap-topology](ap-topology.md) records the decision
+and the rejected alternatives.
 
 - who runs the AP: the laptop (`phonelink`);
 - laptop uplink: the phone's SOCKS proxy at `192.168.77.232:1080`;
