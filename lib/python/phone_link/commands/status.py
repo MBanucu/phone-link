@@ -282,7 +282,12 @@ def net_check(args: list[str]) -> int:
 
 
 def phone_proxy_check(args: list[str]) -> int:
-    """Probe the proxy on the hotspot and AP addresses; 0 if either answers."""
+    """Probe the proxy on the AP address and the hotspot bootstrap address.
+
+    The hotspot is not a topology: it is the emergency bootstrap
+    `phone-fix-internet` joins to fetch the APK, kept here because a phone still
+    sitting on it is worth answering read-only. 0 if either address answers.
+    """
     reachable = False
     for address in settings.proxy_addresses():
         if phone.proxy_check(address):

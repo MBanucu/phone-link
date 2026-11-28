@@ -164,6 +164,43 @@ class DoctorCase(Case):
         self.assert_contains(run, "ok    https", "still checks the internet")
         self.assert_contains(run, "setup is not ready", "verdict is not ready")
 
+    # -- the retired fallback -----------------------------------------
+    def test_missing_ap_profile_skips_the_hotspot(self) -> None:
+        """No AP profile means no supported address, not the hotspot.
+
+        The hotspot was the #38 topology; #132/#133 retired it. A profile-less
+        host is unconfigured, so the doctor names the missing profile and the
+        command that creates it instead of timing out against 10.244.108.165.
+        """
+        self.sandbox.write_log("nmcli_cons", "")
+        run = self.sandbox.run()
+        self.assert_exit(run, 0, "a missing AP profile is a warning, not a failure")
+        self.assert_matches(
+            run,
+            r"warn  ap profile.*phonelink missing \(run phone-ap-create\)",
+            "names the missing profile and the command that creates it",
+        )
+        self.assert_matches(
+            run,
+            r"skip  phone address.*no AP profile \(run phone-ap-create\)",
+            "skips the phone address instead of probing the hotspot",
+        )
+        self.assert_matches(
+            run,
+            r"skip  proxy request.*no AP profile \(run phone-ap-create\)",
+            "skips the proxy request instead of probing the hotspot",
+        )
+        self.assert_absent(
+            run,
+            r"10\.244\.108\.165",
+            "prints no hotspot address without an AP profile",
+        )
+        self.assert_absent(
+            run,
+            r"proxy request.*->",
+            "never attempts a proxy request without a target",
+        )
+
     # -- 3 -------------------------------------------------------------
     def test_case_03_locked_phone(self) -> None:
         self.sandbox.write_log("keyguard", "true\n")

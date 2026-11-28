@@ -84,10 +84,6 @@ class Context:
         return self.get("PHONE_AP_IP", "192.168.77.232")
 
     @property
-    def hotspot_ip(self) -> str:
-        return self.get("PHONE_HOTSPOT_IP", "10.244.108.165")
-
-    @property
     def proxy_pkg(self) -> str:
         return self.get("PHONE_PROXY_PKG", "org.phonelink.proxy")
 
@@ -296,13 +292,17 @@ class Context:
         return self._profile
 
     @property
-    def target_ip(self) -> str:
-        # The phone's address on the AP is the primary host while the module
-        # owns the link; without the profile, the hotspot address is the one to
-        # probe.
-        if self.profile_exists():
-            return self.proxy_host
-        return self.hotspot_ip
+    def target_ip(self) -> str | None:
+        """The phone's address on the AP, or None when there is no AP profile.
+
+        The laptop-local AP is the only supported link: a host without its
+        profile is unconfigured (or a manual AP the module does not own), so
+        there is no address the doctor may probe in its place. The caller
+        reports the missing profile rather than silently trying the hotspot.
+        """
+        if not self.profile_exists():
+            return None
+        return self.proxy_host
 
     def secrets(self) -> dict[str, str] | None:
         if not self._secrets_loaded:

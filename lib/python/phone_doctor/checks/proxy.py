@@ -257,5 +257,15 @@ def check(ctx: Context) -> list[Result]:
         results.append(skip("proxy_version", "proxy version", "no adb"))
 
     results.append(_port_match(ctx))
-    results.append(_proxy_request(ctx, ctx.target_ip))
+    target = ctx.target_ip
+    if target is None:
+        results.append(
+            skip(
+                "proxy_request",
+                "proxy request",
+                "no AP profile (run phone-ap-create)",
+            )
+        )
+    else:
+        results.append(_proxy_request(ctx, target))
     return results
