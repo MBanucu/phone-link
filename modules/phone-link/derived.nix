@@ -183,9 +183,10 @@ let
   # auto-join for the saved network, so the phone never returns after the AP
   # restarts.  This re-asserts the association over USB adb instead of making
   # the AP answer the connectivity probe, which would route the phone's traffic
-  # through the link-only AP.  The logic is in lib/ so a test can drive it with
-  # stub iw/adb/sleep commands; the throttle state lives under /run and is
-  # therefore reset by a reboot, where the AP profile is fresh anyway.
+  # through the link-only AP.  The decision lives in Python
+  # (`phone_link.unit.ap_rejoin`); this hook only binds the role, the SSID and
+  # the paths and puts the binaries on PATH.  The throttle state lives under
+  # /run and is therefore reset by a reboot, where the AP profile is fresh.
   rejoin = pkgs.writeShellScript "phone-link-ap-rejoin" ''
     export PHONE_AP_ROLE=${lib.escapeShellArg cfg.ap.role}
     export PHONE_AP_IF=${lib.escapeShellArg cfg.apInterface}
@@ -204,7 +205,10 @@ let
         pkgs.iproute2
       ]
     }
-    exec ${pkgs.bash}/bin/bash ${../../lib/phone-ap-rejoin.sh}
+    # The module reads the source tree directly; python3 is absolute so PATH
+    # stays exactly the binaries the helper runs.
+    export PYTHONPATH=${../../lib/python}''${PYTHONPATH:+:$PYTHONPATH}
+    exec ${pkgs.python3}/bin/python3 -m phone_link.unit.ap_rejoin
   '';
 
   # The 2.4 GHz fallback: one attempt per boot when the 5 GHz AP cannot start.
