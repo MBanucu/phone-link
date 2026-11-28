@@ -45,6 +45,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The hairpin fail-open watchdog decides in Python now.
+  `lib/phone-ap-failopen.sh` is gone; `phone_link.unit.ap_failopen` reads the
+  KEY=VALUE state without sourcing it, applies the health, grace and throttle
+  rules, and replaces both nft tables in one `delete`+`table` batch so
+  forwarding is never open in between. It keeps the built-in no-forward
+  ruleset when `PHONE_AP_NOFORWARD_RULES` is empty.
+  `modules/phone-link-failopen.nix` keeps every export, PATH entry, unit name
+  and timer and only `exec`s the module (#116).
 - The AP rejoin and the 2.4 GHz fallback decide in Python now.
   `lib/phone-ap-rejoin.sh` and `lib/phone-ap-fallback.sh` are gone;
   `phone_link.unit.ap_rejoin` parses the `iw`/`adb` output, applies the

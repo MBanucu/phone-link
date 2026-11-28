@@ -27,7 +27,7 @@ command is usually the first one to run.
 | `phone-ap-create` | the profile is created link-only with the secret PSK, and only with the module's DHCP/drop units | `bin/phone-ap-create` |
 | `phone-ap-delete` | `--check` is read-only and `--yes` downs then deletes the profile | `bin/phone-ap-delete` |
 | `phone-ap-rejoin` | a missing station is rejoined through adb, with a throttle and an external-role path | `lib/python/phone_link/unit/ap_rejoin.py` |
-| `phone-ap-failopen` | a dead tunnel drops the hairpin and leaves the AP drop, without rewriting nft twice | `lib/phone-ap-failopen.sh` |
+| `phone-ap-failopen` | a dead tunnel drops the hairpin and leaves the AP drop, without rewriting nft twice | `lib/python/phone_link/unit/ap_failopen.py` |
 | `phone-ap-fallback` | the one 2.4 GHz attempt changes only band/channel/width, records the reason, and waits at boot | `lib/python/phone_link/unit/ap_fallback.py` |
 | `phone-ap-regdomain` | channel 149 is passive-only in country 00 and allowed in DE, for the command and the doctor | `lib/python/phone_link/regdomain.py` |
 | `phone-wifi-connect` | a saved network is joined with the passphrase the handler expects | `bin/phone-wifi-connect` |
@@ -105,7 +105,7 @@ shell suites below cover the parts that still run in shell.
 | --- | --- | --- |
 | `module` check (`tests/module`) | the NixOS module's generated config and units | `modules/phone-link.nix` |
 | `tests/live/doctor-fix-proxy.sh` | the doctor's repair against a real phone (sudo, USB tether; not in CI) | `bin/phone-doctor-fix` |
-| `tests/live/hairpin-measure.sh` | the AP hairpin measurement on real hardware (not in CI) | `lib/phone-ap-failopen.sh` |
+| `tests/live/hairpin-measure.sh` | the AP hairpin measurement on real hardware (not in CI) | `lib/python/phone_link/unit/ap_failopen.py` |
 
 When a `bin/` script has no suite yet, its sibling suites are the closest model.
 Adding a suite is covered below.

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Hermetic tests for lib/phone-ap-failopen.sh: stub nft, systemctl, ip and date,
-# keep the tables in files and move the clock by hand. No tunnel, no root, no
-# network.
+# Hermetic tests for lib/python/phone_link/unit/ap_failopen.py: stub nft,
+# systemctl, ip and date, keep the tables in files and move the clock by hand.
+# No tunnel, no root, no network.
 set -u
 
-BASH_BIN=$(command -v bash)
+PYTHON_BIN=$(command -v python3)
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SCRIPT=$ROOT/lib/phone-ap-failopen.sh
+PYTHON_LIB=$ROOT/lib/python
 . "$ROOT/tests/lib/harness.sh"
 suite --no-home
 mkdir -p "$LOG/tables" "$TMP/run/phone-link"
@@ -110,7 +110,8 @@ export PHONE_AP_FAILOPEN_THROTTLE=30
 export PHONE_AP_FAILOPEN_REQUIRE_HAIRPIN=1
 
 run() {
-  "$BASH_BIN" "$SCRIPT" >"$LOG/out" 2>"$LOG/err"
+  PYTHONPATH=$PYTHON_LIB PYTHONDONTWRITEBYTECODE=1 \
+    "$PYTHON_BIN" -m phone_link.unit.ap_failopen >"$LOG/out" 2>"$LOG/err"
   status=$?
   cat "$LOG/out" "$LOG/err" >>"$LOG/output"
   return "$status"
@@ -179,6 +180,9 @@ esac
   || ok "the hairpin NAT table is deleted"
 [ "$(mode)" = open ] && ok "the state records the open mode" \
   || bad "the state records the open mode (got $(mode))"
+state_mode=$(stat -c %a "$STATE" 2>/dev/null || true)
+[ "$state_mode" = 644 ] && ok "the state file is 0644 like the shell redirect" \
+  || bad "the state file is 0644 like the shell redirect (mode ${state_mode:-missing})"
 [ "$(loads)" = 1 ] && ok "the fail-open is one nft transaction" \
   || bad "the fail-open is one nft transaction (got $(loads))"
 
@@ -310,5 +314,35 @@ printf 'mode=open\nhealthy_since=not-a-number\n' >"$STATE"
 if run; then ok "a malformed state file does not fail the run"; else bad "a malformed state file does not fail the run"; fi
 [ "$(mode)" = open ] && ok "a malformed state file still fails open" \
   || bad "a malformed state file still fails open (got $(mode))"
+
+# 9. With no rules file, the built-in no-forward ruleset is loaded and its
+#    bytes are the shell's, not a re-rendering.
+reset
+hairpin_tables
+tunnel_down
+PHONE_AP_NOFORWARD_RULES=
+export PHONE_AP_NOFORWARD_RULES
+if run; then ok "an empty rules file falls back to the built-in rules"; else
+  bad "an empty rules file falls back to the built-in rules" "$(cat "$LOG/err")"
+fi
+builtin=$TMP/builtin-noforward.nft
+{
+  printf 'delete table inet phone_link_ap\n'
+  printf 'delete table ip phone_link_hairpin\n'
+  printf 'table inet phone_link_ap {\n'
+  printf '  chain forward {\n'
+  printf '    type filter hook forward priority -10; policy accept;\n'
+  printf '    iifname "wlp110s0" drop\n'
+  printf '  }\n'
+  printf '}\n'
+} >"$builtin"
+if cmp -s "$LOG/tables/inet.phone_link_ap" "$builtin"; then
+  ok "the built-in no-forward ruleset matches byte for byte"
+else
+  bad "the built-in no-forward ruleset matches byte for byte" \
+    "$(diff -u "$builtin" "$LOG/tables/inet.phone_link_ap" 2>&1)"
+fi
+PHONE_AP_NOFORWARD_RULES=$NOFORWARD
+export PHONE_AP_NOFORWARD_RULES
 
 finish

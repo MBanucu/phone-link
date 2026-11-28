@@ -23,6 +23,10 @@ let
   noForwardRules = pkgs.writeText "phone-link-ap-noforward.nft" cfg.ap.noForwardRules;
   healthyRules = pkgs.writeText "phone-link-ap-ruleset.nft" cfg.ap.ruleset;
 
+  # The watchdog ticks from the timer. The decision lives in Python
+  # (`phone_link.unit.ap_failopen`); this hook only binds the paths, the table
+  # names and the binaries, then execs it, so the unit and the test suite run
+  # the same code.
   failOpenScript = pkgs.writeShellScript "phone-ap-failopen" ''
     export PHONE_AP_IF=${lib.escapeShellArg cfg.apInterface}
     export PHONE_AP_CLIENT=${lib.escapeShellArg failOpen.client}
@@ -45,7 +49,11 @@ let
         pkgs.nftables
       ]
     }
-    exec ${pkgs.bash}/bin/bash ${../lib/phone-ap-failopen.sh}
+    # The same tree the `phone-link` package installs as
+    # share/phone-link/lib/python; the hook is not part of the package, so it
+    # points at the package source instead of resolving a sibling bin/ shim.
+    export PYTHONPATH=${../lib/python}''${PYTHONPATH:+:$PYTHONPATH}
+    exec ${pkgs.python3}/bin/python3 -m phone_link.unit.ap_failopen
   '';
 in
 {
