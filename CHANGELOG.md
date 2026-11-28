@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `lib/phone-net.sh` moved to `tests/live/lib/phone-net.sh` (#136). It was the
+  last shell file under `lib/`, and nothing in the runtime closure read it:
+  only `tests/live/hairpin-measure.sh` and `tests/live/doctor-fix-proxy.sh`
+  source it. The package no longer installs a copy at
+  `share/phone-link/lib/phone-net.sh`, so production shell is only the generated
+  `bin/` shims and the `ExecStart` hooks, as #120 intended.
+
 ## [0.20.2] - 2026-11-28
 
 ### Added

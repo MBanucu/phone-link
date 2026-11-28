@@ -9,7 +9,7 @@ Run every target with `nix flake check`; run one with
 | `gui-registry` | the packaged GUI imports GTK4/libadwaita and its table matches the scripts |
 | `gui` | the real window, every page and the log window construct under Xvfb, and a streamed refresh keeps the rows while marking them pending |
 | `package` | every script in the flake exists, is executable, kept its wrapped `PATH`, and `phone-net-status` prints a status |
-| `shellcheck` | `bin/`, `lib/phone-net.sh`, `tests/run` and every tracked `*.sh` under `tests/` — the suites, the shared harness, `check-timings.sh` and the live scripts — are clean at shellcheck warning level |
+| `shellcheck` | `bin/`, `tests/run` and every tracked `*.sh` under `tests/` — the suites, the shared harness, `check-timings.sh`, the live scripts and their settings — are clean at shellcheck warning level |
 | `python` | every module under `lib/python/` compiles without being imported; GTK is not loaded |
 | `python-lint` | `ruff check` and `ruff format --check` over the tree, and `mypy` over `lib/python/` and `tests/python/` with the rule set in `pyproject.toml`; the GUI is checked too, with GTK's missing stubs ignored |
 | `python-tests` | the Python suite under `tests/python/` builds fake `adb`/`curl`/`avahi-browse`/`nmcli` from one harness and runs the doctor's 52 cases and 199 assertions; it replaced `tests/phone-doctor.test.sh` |

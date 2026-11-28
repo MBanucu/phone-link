@@ -44,7 +44,7 @@ def _attempts(argv: Sequence[str]) -> Iterator[list[str]]:
 
 
 def log(message: str) -> None:
-    """Write one report line to stderr, as lib/phone-net.sh's `log` does."""
+    """Write one report line to stderr, as tests/live/lib/phone-net.sh's `log` does."""
     print(message, file=sys.stderr)
 
 

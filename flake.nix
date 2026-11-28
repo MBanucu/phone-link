@@ -83,7 +83,6 @@
               }
               ''
                 mkdir -p "$out/bin"
-                install -Dm644 ${./lib/phone-net.sh} "$out/share/phone-link/lib/phone-net.sh"
                 # phone-doctor is a Python package: one module per symptom group.
                 # It must live under lib/python so the checkout-relative
                 # PYTHONPATH in bin/phone-doctor also works from the store.
@@ -279,17 +278,17 @@
                 touch $out
               '';
 
-          # Everything a user or a maintainer runs: the entry points and the
-          # shared shell, then every tracked script under tests/ — the suites,
-          # the shared harness, check-timings.sh and the live runbooks. The test
-          # list is read from the directory so a new suite cannot be forgotten.
+          # Everything a user or a maintainer runs: the entry points, then every
+          # tracked script under tests/ — the suites, the shared harness,
+          # check-timings.sh, the live runbooks and their settings. The test list
+          # is read from the directory so a new suite cannot be forgotten.
           shellcheck =
             pkgs.runCommand "phone-link-shellcheck"
               {
                 nativeBuildInputs = [ pkgs.shellcheck ];
               }
               ''
-                shellcheck -S warning ${./bin}/* ${./lib}/*.sh ${./tests/run} ${
+                shellcheck -S warning ${./bin}/* ${./tests/run} ${
                   lib.escapeShellArgs (
                     lib.filter (path: lib.hasSuffix ".sh" (toString path)) (lib.filesystem.listFilesRecursive ./tests)
                   )

@@ -81,7 +81,7 @@ DokeOS list is signature-protected, and `last_boot no_broadcast <epoch>` only
 when the app's boot receiver missed the current boot with auto-start on. That
 line is the observation, not the conclusion; the doctor renders the dated
 "likely blocked" wording, not a read of the vendor list.
-`lib/phone-net.sh` remains for the live harness in `tests/live`.
+The live harness keeps its settings in `tests/live/lib/phone-net.sh`.
 
 `lib/python/phone_link/commands` holds the CLI half: one function per `bin/`
 script, grouped by area (`status`, `phone`, `network`, `proxy`, `device`,
@@ -93,7 +93,7 @@ doctor and the tests all address them by name. The shims,
 `commands/__init__.py` and the table above are written from
 `phone_link.actions` by `phone_link.registry_gen`; the `registry` check fails
 when any of them differs. The recipe for adding one, and the rule for choosing
-Python, `lib/*.sh`, a module option or the GUI, is in
+Python, a shell file, a module option or the GUI, is in
 [commands](commands.md).
 
 ## GUI
