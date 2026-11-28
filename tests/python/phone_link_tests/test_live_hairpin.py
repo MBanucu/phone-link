@@ -4,7 +4,8 @@ The removed ``tests/hairpin-measure.test.sh`` made thirty assertions across six
 numbered sections: the self-test, the dry-run plan and its evidence default, the
 read-only check with no tools, the before/after table, the usage on no arguments,
 and the captured start timestamp.  They are the same assertions here, with the
-same values, and ``ASSERTIONS`` totals 30.
+same values, and ``ASSERTIONS`` totals 33: the shell's 30 plus three that pin
+the summary title to the run mode.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from .harness import BASH, ROOT, Case, Run
 sys.path.insert(0, str(ROOT / "lib" / "python"))
 
 SCRIPT = ROOT / "tests" / "live" / "hairpin-measure.sh"
-SHELL_ASSERTIONS = 30
+SHELL_ASSERTIONS = 33
 
 
 class HairpinCases(Case):
@@ -32,7 +33,7 @@ class HairpinCases(Case):
         "test_case_03_check": 5,
         "test_case_04_compare": 4,
         "test_case_05_no_arguments": 2,
-        "test_case_06_started_timestamp": 2,
+        "test_case_06_started_timestamp": 5,
     }
 
     def run_hairpin(self, *args: str, env: dict[str, str] | None = None) -> Run:
@@ -155,23 +156,29 @@ class HairpinCases(Case):
             from tests.live.phone_live.settings import Settings
 
             driver = Hairpin(Settings.load())
-            evidence = Evidence(
-                self.sandbox.root / "out",
-                started_at=driver.started_at,
-                started_iso=driver.started_iso,
-                phase="before",
-                host="test",
-                serial="TESTPHONE",
-                ap_if="wlp110s0",
-                proxy_host="192.168.77.232",
-                proxy_port="1080",
-                proxy_pkg="org.phonelink.proxy",
-            )
-            self.addCleanup(evidence.close)
-            evidence.prepare()
-            with contextlib.redirect_stderr(io.StringIO()):
-                evidence.write_summary()
-            summary = evidence.lines("summary.md")
+
+            def written(mode: str) -> list[str]:
+                evidence = Evidence(
+                    self.sandbox.root / mode,
+                    started_at=driver.started_at,
+                    started_iso=driver.started_iso,
+                    phase="done",
+                    host="test",
+                    serial="TESTPHONE",
+                    ap_if="wlp110s0",
+                    proxy_host="192.168.77.232",
+                    proxy_port="1080",
+                    proxy_pkg="org.phonelink.proxy",
+                    mode=mode,
+                )
+                self.addCleanup(evidence.close)
+                evidence.prepare()
+                with contextlib.redirect_stderr(io.StringIO()):
+                    evidence.write_summary()
+                return evidence.lines("summary.md")
+
+            summary = written("before")
+            after_summary = written("after")
         self.assert_equal(
             driver.started_iso, fixed, "the start timestamp is captured at startup"
         )
@@ -180,9 +187,23 @@ class HairpinCases(Case):
             f"Started {fixed}.",
             "the summary prints the captured start",
         )
+        self.assert_equal(
+            summary[0],
+            "# Hairpin measurement — before",
+            "the summary is titled by the run mode, not the done phase",
+        )
+        self.assert_equal(
+            after_summary[0],
+            "# Hairpin measurement — after",
+            "an after run is titled after",
+        )
+        self.assert_true(
+            summary[0] != after_summary[0],
+            "before and after runs produce different summary titles",
+        )
 
     def test_case_inventory(self) -> None:
-        """The shell suite's 30 assertions are all mapped, none dropped."""
+        """Every assertion is mapped: the shell's 30 plus the 3 title pins."""
         self.assertEqual(sum(self.ASSERTIONS.values()), SHELL_ASSERTIONS)
         mapped = {
             name

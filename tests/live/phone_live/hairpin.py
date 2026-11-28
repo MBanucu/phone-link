@@ -1308,6 +1308,7 @@ Unavailable today (not measured, not guessed):
             proxy_host=self.s.proxy_host,
             proxy_port=self.s.proxy_port,
             proxy_pkg=self.s.proxy_pkg,
+            mode=self.mode,
         )
         self.evidence.prepare()
         previous = _trap_termination()
@@ -1317,6 +1318,7 @@ Unavailable today (not measured, not guessed):
             if self.mode == "auto":
                 self.mode = "after" if self.hairpin_live() else "before"
             self.set_phase(self.mode)
+            self.evidence.set_mode(self.mode)
             self.evidence.append_meta(f"phase={self.mode}\nmode={self.mode}\n")
             if self.mode == "after" and not self.hairpin_live():
                 self.evidence.unavailable(

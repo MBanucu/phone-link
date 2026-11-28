@@ -78,11 +78,13 @@ class Evidence:
         proxy_host: str,
         proxy_port: str,
         proxy_pkg: str,
+        mode: str = "",
     ) -> None:
         self.out = out
         self.started_at = started_at
         self.started_iso = started_iso
         self.phase = phase
+        self.mode = mode
         self.host = host
         self.serial = serial
         self.ap_if = ap_if
@@ -136,6 +138,10 @@ class Evidence:
     def set_phase(self, phase: str) -> None:
         self.phase = phase
         (self.out / "phase").write_text(phase + "\n", encoding="utf-8")
+
+    def set_mode(self, mode: str) -> None:
+        """The resolved run mode: the summary's title, not the transient phase."""
+        self.mode = mode
 
     # -- reading back --------------------------------------------------
     def lines(self, name: str) -> list[str]:
@@ -303,7 +309,7 @@ class Evidence:
                 unavailable.append(f"- **{metric}** — {state}")
 
         summary = [
-            f"# Hairpin measurement — {self.phase}",
+            f"# Hairpin measurement — {self.mode or self.phase}",
             "",
             f"Started {self.started_iso}. Evidence: `{self.out}`.",
             "",

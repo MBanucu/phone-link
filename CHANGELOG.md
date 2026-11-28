@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A hairpin summary is titled by its run mode, not `done` (#177). The driver
+  sets the phase to `done` before writing `summary.md`, so a `--mode before`
+  run also said `# Hairpin measurement — done`. The title now comes from the
+  resolved mode (`before`, `after`, or what `auto` chose), while the mode stays
+  in `meta.env`; the rest of the summary and the before/after table are
+  unchanged. The hermetic test pins both titles and their difference.
 - `tests/live/doctor-fix-proxy.sh` asks `phone-doctor` for its `--analyze`
   report again (#179). The ported `doctor_report()` dropped the flag, so the
   three `fail <id>` assertions in the broken-setup step failed on a correctly
