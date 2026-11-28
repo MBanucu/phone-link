@@ -49,6 +49,14 @@ pkgs.runCommand "phone-link-module-check" { } ''
   fallback_tool=${apFallback.environment.etc."phone-link/ap-fallback.sh".source}
   test -x "$fallback_tool"
   grep -qF 'python3 -m phone_link.unit.ap_fallback' "$fallback_tool"
+  # The fail-open watchdog keeps the hairpin/rules exports and runs the Python
+  # module; the deleted shell helper is nowhere in the hook.
+  failopen=${apHairpin.systemd.services.phone-link-ap-failopen.serviceConfig.ExecStart}
+  grep -qF 'PHONE_AP_CLIENT=192.168.77.232' "$failopen"
+  grep -qF 'PHONE_AP_HAIRPIN_RULES=/nix/store/' "$failopen"
+  grep -qF 'PHONE_AP_NOFORWARD_RULES=/nix/store/' "$failopen"
+  grep -qF 'python3 -m phone_link.unit.ap_failopen' "$failopen"
+  ! grep -qF 'phone-ap-failopen.sh' "$failopen"
   # The hairpin ruleset is exactly what the unit loads: the accept
   # comes before the drop, and the NAT is a separate scoped table.
   hairpin=${pkgs.writeText "phone-link-ap-hairpin.nft" apHairpin.phoneLink.ap.ruleset}

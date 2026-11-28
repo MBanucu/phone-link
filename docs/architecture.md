@@ -22,9 +22,9 @@ flake.nix  →  modules/*.nix  →  lib/python/* + lib/*.sh  →  bin/*  →  te
   `tunnel`, `repair`, `install`, `proxy`; shared helpers in `common`),
   `python/phone_doctor/` the checker (one module per symptom group),
   `python/phone_link_gui/` the GTK4 panel, and `python/phone_link/unit/` the
-  decisions the systemd units run (tunnel toggle, AP rejoin, 2.4 GHz
-  fallback); `lib/*.sh` is `phone-net.sh`'s shared settings and the fail-open
-  watchdog that still moves under #116.
+  decisions the systemd units run (tunnel toggle, AP rejoin, 2.4 GHz fallback,
+  hairpin fail-open); `lib/*.sh` is `phone-net.sh`, the settings file the live
+  harness still sources.
 - `bin/` — one shim per command. A shim only resolves `PYTHONPATH` and hands
   over to `phone_link.commands`; the implementation is never here.
 - `pyproject.toml` — tooling only, no build: the ruff rule set (the default
@@ -44,7 +44,7 @@ flake.nix  →  modules/*.nix  →  lib/python/* + lib/*.sh  →  bin/*  →  te
 |---|---|---|
 | Change the tunnel | `modules/phone-link/config/tunnel.nix` (`phone-tun`, `phone-tun-toggle`) and `modules/phone-link/derived.nix` (generated config) | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-tun-toggle.test.sh` |
 | Change the AP profile | `modules/phone-link/config/networkmanager.nix` (`networking.networkmanager.ensureProfiles`); the imperative path is `lib/python/phone_link/commands/ap.py` | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-ap-create.test.sh` |
-| Change the hairpin or fail-open | `modules/phone-link/options/ap.nix` (`ap.uplink`, the `ap.*Rules` values) and `derived.nix` (the rulesets); `modules/phone-link-failopen.nix` + `lib/phone-ap-failopen.sh` for the watchdog | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-ap-failopen.test.sh` |
+| Change the hairpin or fail-open | `modules/phone-link/options/ap.nix` (`ap.uplink`, the `ap.*Rules` values) and `derived.nix` (the rulesets); `modules/phone-link-failopen.nix` + `lib/python/phone_link/unit/ap_failopen.py` for the watchdog | `nix build .#checks.x86_64-linux.module` and `bash tests/phone-ap-failopen.test.sh` |
 | Change or add a command | `lib/python/phone_link/commands/<group>.py`, then one `Action` in `actions.py` (its `module:function`, usage, docs row and flags); `registry_gen --write` writes the shim, `COMMANDS` entry and docs row. Full recipe in [commands](commands.md) | `bash tests/<name>.test.sh`, plus `nix build .#checks.x86_64-linux.registry` |
 | Change a module option | `modules/phone-link/options/<group>.nix` (or `options/ap.nix` for `ap.*` and its rulesets); document it in the [options table](options.md) | `nix build .#checks.x86_64-linux.module` |
 | Add or change a test | `tests/python/phone_link_tests/test_<name>.py` for a suite already ported (`test_doctor.py`), otherwise `tests/<name>.test.sh` until it is | the suite itself; then `bash tests/check.sh fast` for the cheap set |
