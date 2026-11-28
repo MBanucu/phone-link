@@ -85,6 +85,9 @@ _suite_path() {
 # ROOT is located as the parent of the directory the calling suite lives in
 # when the suite has not set it already, so every suite resolves the checkout
 # the same way.  BASH_BIN is exported for the suites that run a script with it.
+# PHONE_CONFIG_FILE points at a path that does not exist, so the module's
+# deployed /etc/phone-link/env cannot change a hermetic suite; a suite that
+# tests config loading sets its own file after this call.
 suite() {
   local tmpvar=TMP log_rel=log stubs_rel=bin home_rel=. want_home=1 dir
   while [ "$#" -gt 0 ]; do
@@ -136,6 +139,8 @@ suite() {
   mkdir -p "$LOG" "$STUBS" || return 1
   PATH=$STUBS:$PATH
   export PATH
+  PHONE_CONFIG_FILE=$dir/no-phone-link-env
+  export PHONE_CONFIG_FILE
   BASH_BIN=${BASH_BIN:-${BASH:-$(command -v bash)}}
   export BASH_BIN
 }
