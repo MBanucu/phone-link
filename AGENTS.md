@@ -25,8 +25,10 @@ rules the work here has settled into, not a style guide.
   checkout consumes it: `phone-proxy-install` downloads a release, the doctor
   reports the version the phone says and whether a newer release exists. Nothing
   here builds or compiles the app.
-- `tests/*.test.sh` — hermetic suites with stub `adb`/`curl`; they run inside
-  `nix flake check` and need no phone, no root and no network.
+- `tests/python/` — hermetic suites with stub `adb`/`curl`; they run inside
+  `nix flake check` as `python-tests` and need no phone, no root and no network.
+  `tests/run` and `tests/*.test.sh` remain for a shell suite an issue justifies;
+  there are none today.
 - The boundary: `MBanucu/phone-link` is this checkout (scripts, NixOS module,
   docs, tests); `MBanucu/phone-link-proxy` is the Android app (source, build,
   releases). Issues follow the same split — file app work in the proxy repo.
@@ -43,18 +45,21 @@ rules the work here has settled into, not a style guide.
   is a wish too, even if nobody asked for the fix yet.
 - **Shell stops at the edges.** Python carries anything with branching, state,
   parsing, retries or structured output — commands, the decisions a unit makes,
-  harnesses. Shell is only the generated `bin/` shims, an `ExecStart` hook that
-  `exec`s one Python module, and Nix activation snippets. A new shell file over
-  about 40 lines, or a new `tests/*.test.sh`, needs an issue saying why Python
-  is not the answer; `docs/commands.md` has the detail and names
-  `tests/check.sh` as the one sanctioned large shell file.
+  harnesses. Shell is only the generated `bin/` shims, the two `tests/live/`
+  launchers, an `ExecStart` hook that `exec`s one Python module, and Nix
+  activation snippets. A new shell file over about 40 lines, or a new
+  `tests/*.test.sh`, needs an issue saying why Python is not the answer;
+  `docs/commands.md` has the detail and names `tests/check.sh` as the one
+  sanctioned large shell file.
 - **Conventional Commits**, one change per commit: `feat(scope): …`,
   `fix(scope): …`, `test(live): …`, `docs: …`, `chore(release): …`. The
   footer is `Co-Authored-By: Codebuff <noreply@codebuff.com>` and nothing else.
 - **No secrets in scripts or in the repository.** Passwords come from
   `/etc/nixos/phone-socks-secrets` (or `PHONE_*` variables) at run time.
-- **Never edit `tests/live/doctor-fix-proxy.sh` while a run is executing.** It is
-  read as it runs; a half-written file is a run that fails somewhere unrelated.
+- **The live drivers import once.** `tests/live/*.sh` are launchers; the run
+  lives in `tests/live/phone_live/`. Editing a Python module while a run is
+  executing no longer re-reads a half-written file, but do not replace a
+  launcher mid-run: the next invocation is what should see the change.
 - **A speed claim needs a measurement.** Say what was measured and by how much,
   or leave the number out.
 - **Leave the tree green.** `bash tests/check.sh fast` (format, shellcheck,

@@ -4,22 +4,21 @@ The suites in this directory are hermetic: they stub `adb`, `curl`, `iw`,
 `nmcli`, `systemctl` and friends, and need no phone, no root and no network. The
 harness also points `PHONE_CONFIG_FILE` at a path that does not exist, so a
 deployed `/etc/phone-link/env` cannot change a run; a suite that tests config
-loading sets its own file after `suite`. The exceptions are `tests/live/`, which
-drive real hardware and are never part of `nix flake check`.
+loading sets its own file after `suite`. The drivers in `tests/live/` are the
+exception: they drive real hardware and are never part of `nix flake check`.
+Their pure parts are tested here.
 
-Every shell suite is a `tests/*.test.sh` file. `tests/run` finds them, and the
-flake's `script` check calls the same runner over the same glob, so a shell
-suite outside `tests/*.test.sh` does not run in CI. `tests/run --list` prints
-what a selection would run. `tests/hairpin-measure.test.sh` is the one suite
-that remains in shell, because it drives the live hairpin script. The ported
-suites live under `tests/python/` and run as the `python-tests` check: the
-doctor and its repair path, the twelve proxy command suites, the five repair
-suites, the adb and Wi-Fi suites, the five tether and unlock suites, the link,
-GUI, registry and net suites, and the nine AP and unit-helper suites. Their
-sections below say so. The check runs them through `tests/python/run.py`, which
-starts each module as its own process and keeps one per CPU in flight; the
-modules share no state, so the output and assertions are the same and only the
-wall clock changes.
+There are no shell suites today. `tests/run` remains the runner the flake's
+`script` check calls, and prints `0 shell suites` when the glob is empty; a new
+`tests/*.test.sh` is picked up automatically. The ported suites live under
+`tests/python/` and run as the `python-tests` check: the doctor and its repair
+path, the twelve proxy command suites, the five repair suites, the adb and
+Wi-Fi suites, the five tether and unlock suites, the link, GUI, registry and net
+suites, the nine AP and unit-helper suites, and the live harness's parsers and
+read-only modes. Their sections below say so. The check runs them through
+`tests/python/run.py`, which starts each module as its own process and keeps one
+per CPU in flight; the modules share no state, so the output and assertions are
+the same and only the wall clock changes.
 
 ## Which suite for this change?
 
@@ -145,53 +144,44 @@ names each module and what it proves.
 | `test_doctor_stream.py` | `--json-stream` flushes section/result/done events, equals `--json`, and forwards `--jobs` | `lib/python/phone_doctor/cli.py` |
 | `test_doctor_fix.py` | the doctor's problems become ordered fixes, and one failed fix does not stop the rest | `bin/phone-doctor-fix` |
 
-### Shell
+### Live harness
 
-`tests/hairpin-measure.test.sh` is the one remaining shell suite, and the
-`script` check runs it. It stays in shell because it drives the live hairpin
-script: the plan, the read-only check and the table are the live script's own
-code, not a Python module.
+The live drivers are Python under `tests/live/phone_live/` (#144); the two
+`.sh` files there are launchers. Their hermetic coverage is in
+`tests/python/phone_link_tests/` and runs as `python-tests`.
 
 | Suite | Proves | Guards |
 | --- | --- | --- |
-| `hairpin-measure` | the live hairpin script's self-test, dry-run plan, read-only check and table | `tests/live/hairpin-measure.sh` |
+| `test_live_parsers.py` | the self-test's twelve parser/URL/rule values, plus the URL guard, connectivity, station/battery and adb-route checks | `tests/live/phone_live/parse.py`, `doctor_fix.py` |
+| `test_live_hairpin.py` | the removed shell suite's thirty assertions: self-test, dry-run plan and evidence default, read-only check, before/after table, usage, captured start | `tests/live/phone_live/hairpin.py`, `evidence.py` |
+| `test_live_doctor_fix.py` | the repair harness's refusals: help without root, root guard, daily-package refusal, missing doctor/fixer, no phone | `tests/live/phone_live/doctor_fix.py` |
 
 ### Module and live
 
 | Target | Proves | Guards |
 | --- | --- | --- |
 | `module` check (`tests/module`) | the NixOS module's generated config and units | `modules/phone-link.nix` |
-| `tests/live/doctor-fix-proxy.sh` | the doctor's repair against a real phone (sudo, USB tether; not in CI) | `bin/phone-doctor-fix` |
-| `tests/live/hairpin-measure.sh` | the AP hairpin measurement on real hardware (not in CI) | `lib/python/phone_link/unit/ap_failopen.py` |
+| `tests/live/doctor-fix-proxy.sh` | the doctor's repair against a real phone (sudo, USB tether; not in CI); the driver is `phone_live.doctor_fix` | `bin/phone-doctor-fix` |
+| `tests/live/hairpin-measure.sh` | the AP hairpin measurement on real hardware (not in CI); the driver is `phone_live.hairpin` | `lib/python/phone_link/unit/ap_failopen.py` |
 
 A new suite goes under `tests/python/phone_link_tests/`, beside the module for
 its command group. Adding a case is covered below; the shell skeleton is only
-for a shell suite an issue justifies, as `hairpin-measure` did.
+for a shell suite an issue justifies.
 
 ## Commands
 
 ```sh
-# The remaining shell suite, through the same runner the flake check uses.
+# The shell-suite runner: prints 0 suites today, and picks up a new one.
 ./tests/run
+./tests/run --list                 # nothing to list
 
 # The Python suite, a module per process, four at a time.
 python3 tests/python/run.py --jobs 4
 
 # One Python module, or a selection of modules.
 python3 -m unittest tests.python.phone_link_tests.test_doctor
-python3 tests/python/run.py 'test_proxy_*'
-
-# Exactly the hairpin suite (the pattern is a glob, so quote it).
-./tests/run 'hairpin-*'
-
-# A pattern, four at a time.
-./tests/run 'hairpin-*' --parallel 4
-
-# One suite and its time, plus the slowest five.
-./tests/run hairpin-measure --timings
-
-# What a pattern would select, without running it.
-./tests/run --list 'hairpin-*'
+python3 -m unittest tests.python.phone_link_tests.test_live_hairpin
+python3 tests/python/run.py 'test_live_*'
 
 # The cheap set before a push: format, shellcheck, python, python-lint,
 # python-tests, module, script.
@@ -314,8 +304,9 @@ finish
 ## Live tests
 
 `tests/live/doctor-fix-proxy.sh` is the real-phone test of the doctor's repair.
-It is not part of the `script` check and deliberately does not end in
-`.test.sh`.
+The `.sh` file is a launcher; the run is `tests/live/phone_live/doctor_fix.py`.
+It is not part of `nix flake check`, and its `python-tests` module only exercises
+the refusals.
 
 - **Run it with `sudo`**: it reads the root-only secrets and changes the AP.
 - **Preconditions**: a phone attached over adb on a route that does not depend
@@ -328,6 +319,9 @@ It is not part of the `script` check and deliberately does not end in
   the fixer restores it. Nothing is downloaded; the repair installs a file that
   is already in the checkout.
 
-`tests/live/hairpin-measure.sh` measures the AP hairpin. Its hermetic suite is
-`tests/hairpin-measure.test.sh`; run the live script directly only when the
-measurement is the point.
+`tests/live/hairpin-measure.sh` measures the AP hairpin. Its launcher runs
+`tests/live/phone_live/hairpin.py`; the hermetic coverage is
+`tests/python/phone_link_tests/test_live_hairpin.py` and `test_live_parsers.py`.
+Run the live script directly only when the measurement is the point. Its
+settings come from `phone_link.config` (the same `/etc/phone-link/env` the
+commands read), so `tests/live/lib/phone-net.sh` is gone.

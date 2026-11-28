@@ -19,16 +19,18 @@ it stays the one owner of them.
 | APK build, signing, release workflow, store metadata | `phone-link-proxy` | `build.sh`, `.github/workflows/release.yml`, the [releases page](https://github.com/MBanucu/phone-link-proxy/releases) |
 | install, update, uninstall, signer replacement, doctor version check | `phone-link` | `lib/python/phone_link/commands/install.py` (install, update, uninstall, data clear), `commands/proxy.py` (lifecycle, boot, battery) and `lib/python/phone_doctor/checks/proxy.py` |
 | module, tunnel, AP, hairpin, fail-open | `phone-link` | `modules/phone-link/`, `modules/phone-link-failopen.nix` and the unit modules under `lib/python/phone_link/unit/` |
-| live repair harness | `phone-link` | [`tests/live/doctor-fix-proxy.sh`](../tests/live/doctor-fix-proxy.sh) |
+| live repair harness | `phone-link` | [`tests/live/phone_live/doctor_fix.py`](../tests/live/phone_live/doctor_fix.py) (launched by `tests/live/doctor-fix-proxy.sh`) |
 | live panel/contract harness | `phone-link-proxy` | `tests/live/proxy-app.sh` |
 | test-build package and port | shared convention | `org.phonelink.proxy.test` on port 18080, produced by the app's `build.sh` and used by both harnesses |
-| live phone plumbing | `phone-link-proxy` | `tests/live/phone.sh`; this repo's harness sources `tests/live/lib/phone-net.sh` instead |
+| live phone plumbing | `phone-link-proxy` | `tests/live/phone.sh`; this repo's harness uses `phone_link.config` and `tests/live/phone_live/` instead |
 
 The two live harnesses share the test-build convention on purpose: the daily
 app (`org.phonelink.proxy`) keeps its saved proxies, listener and port, so a
 failed run costs the phone nothing. Neither repository may change the test
 package or port alone; the app's `build.sh`, `tests/live/proxy-app.sh` and this
-repo's `tests/live/doctor-fix-proxy.sh` have to change together.
+repo's `tests/live/doctor-fix-proxy.sh` have to change together. The `phone-link`
+side's driver is `tests/live/phone_live/doctor_fix.py`; the `.sh` name is only
+the launcher.
 
 ## The contract version
 

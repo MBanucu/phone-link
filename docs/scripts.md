@@ -80,7 +80,9 @@ DokeOS list is signature-protected, and `last_boot no_broadcast <epoch>` only
 when the app's boot receiver missed the current boot with auto-start on. That
 line is the observation, not the conclusion; the doctor renders the dated
 "likely blocked" wording, not a read of the vendor list.
-The live harness keeps its settings in `tests/live/lib/phone-net.sh`.
+The live harness is Python under `tests/live/phone_live/` and reads its
+settings through `phone_link.config`, the same `/etc/phone-link/env` the
+commands use.
 
 `lib/python/phone_link/commands` holds the CLI half: one function per `bin/`
 script, grouped by area (`status`, `phone`, `network`, `proxy`, `device`,
