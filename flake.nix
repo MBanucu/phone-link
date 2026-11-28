@@ -341,11 +341,10 @@
                 touch $out
               '';
 
-          # The Python suites (#117, #137): one harness that builds the fake
-          # adb/curl/systemctl from a single place, the doctor's 199 shell
-          # assertions, and the twelve proxy command suites (396 assertions)
-          # ported case for case. It runs beside `script` while the other
-          # suites are still shell.
+          # The ported Python suites (#117, #137, #139, #141, #142, #143): one
+          # harness that builds the fake adb/curl/avahi-browse/nmcli from a
+          # single place and the shell suites' assertions carried over case for
+          # case. It runs beside `script` while the remaining suites are shell.
           python-tests =
             pkgs.runCommand "phone-link-python-tests-check"
               {

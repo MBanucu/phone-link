@@ -305,7 +305,7 @@ class Case(unittest.TestCase):
                 )
             )
 
-    def assert_equal(self, actual: str, expected: str, description: str) -> None:
+    def assert_equal(self, actual: object, expected: object, description: str) -> None:
         self.checks += 1
         if actual != expected:
             self.fail(
