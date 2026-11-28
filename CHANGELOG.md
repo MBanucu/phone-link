@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   context manager, so the file handle is closed explicitly and no
   `ResourceWarning` escapes (#160). A missing file still returns an empty
   mapping.
+- `lib/python/phone_link/phone.py` reads the root-only secrets file through a
+  context manager too (#169), so a command no longer leaves that descriptor
+  open until the garbage collector happens to close it.
 - `tests/live/doctor-fix-proxy.sh --help` prints the usage and exits 0 as the
   normal user (#147). The root guard ran before the arguments were read, so
   asking what the destructive harness does was answered with the sudo refusal.

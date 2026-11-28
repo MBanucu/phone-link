@@ -10,8 +10,10 @@ user actions do not, and that status is the doctor's JSON unchanged.
 from __future__ import annotations
 
 import builtins
+import contextlib
 import gc
 import importlib
+import io
 import json
 import sys
 import unittest
@@ -23,6 +25,7 @@ from .harness import PYTHONPATH, ROOT, Case, Run
 
 sys.path.insert(0, PYTHONPATH)
 config = importlib.import_module("phone_link.config")
+phone = importlib.import_module("phone_link.phone")
 
 
 @dataclass(frozen=True)
@@ -233,6 +236,58 @@ print("ok")
             ],
             [],
             "read_env_file emits no ResourceWarning",
+        )
+
+    def test_read_secrets_closes_the_handle(self) -> None:
+        """The secrets file is closed, so no ResourceWarning escapes (#169)."""
+        path = self.sandbox.root / "secrets"
+        path.write_text("PHONE_FOO='bar baz'\nexport PHONE_BAR=2\n", encoding="utf-8")
+        path.chmod(0o600)
+        real_open = builtins.open
+        handles: list[Any] = []
+        configured = phone.settings.PHONE_SECRETS
+
+        def tracking_open(*args: Any, **kwargs: Any) -> Any:
+            handle = real_open(*args, **kwargs)
+            handles.append(handle)
+            return handle
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            builtins.open = tracking_open
+            phone.settings.PHONE_SECRETS = str(path)
+            try:
+                values = phone.read_secrets()
+                phone.settings.PHONE_SECRETS = str(path.with_name("missing"))
+                with contextlib.redirect_stderr(io.StringIO()) as errors:
+                    with self.assertRaises(SystemExit):
+                        phone.read_secrets()
+            finally:
+                phone.settings.PHONE_SECRETS = configured
+                builtins.open = real_open
+            unclosed = [handle for handle in handles if not handle.closed]
+            del handles[:]
+            gc.collect()
+
+        self.assertEqual(
+            values,
+            {"PHONE_FOO": "bar baz", "PHONE_BAR": "2"},
+            "read_secrets still parses the file",
+        )
+        self.assertEqual(unclosed, [], "read_secrets leaves no handle open")
+        self.assertIn(
+            f"cannot read {path.with_name('missing')} (run with sudo)",
+            errors.getvalue(),
+            "a missing file still dies with the run-with-sudo message",
+        )
+        self.assertEqual(
+            [
+                warning
+                for warning in caught
+                if issubclass(warning.category, ResourceWarning)
+            ],
+            [],
+            "read_secrets emits no ResourceWarning",
         )
 
     # -- parity --------------------------------------------------------
