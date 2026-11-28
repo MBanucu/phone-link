@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `docs/phone-network.md` and `docs/operations.md` no longer call the
+  association drop "still pending" (#162). The 2026-11-26 runs stay as history,
+  but `MBanucu/phone-link-proxy#11` is closed — its 30-minute screen-off run
+  passed — and the hairpin (`ap.uplink = "tunnel"`, #42) with `apFailOpen` is
+  the answer; USB tethering is a fallback. Proxy-repo `#4` and `#11`
+  references are qualified, and `phone-wifi-reconnect`'s two client-side
+  globals stay documented as belt-and-braces.
 - `docs/ap-topology.md` is a decision record instead of a menu (#134). It opens
   with the chosen topology — the laptop hosts `PhoneLink`, the phone joins as a
   client, the proxy carries the laptop's traffic, and the hairpin

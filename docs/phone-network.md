@@ -35,9 +35,17 @@ The link-only profile does not keep this phone associated for long. In the
 (`AP-STA-CONNECTED` 14:31:23 → `AP-STA-DISCONNECTED` 14:31:57); advertising a
 router option, still with no DNS and still dropping forwarded traffic, extended
 it to 94 s. At the drop the Wi-Fi is gone, the app closes its listener by
-design and `phone-tun` goes inactive. That is #11, not a validation success, and
-it is open: the 30-minute screen-off acceptance run is still pending. USB
-tethering is the practical unattended path until it lands. The earlier #4
+design and `phone-tun` goes inactive. That is the link-only default, not a
+validation success. The measured drop and the acceptance runs are recorded in
+[MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11),
+which is closed: the 30-minute screen-off run passed and the hairpin superseded
+the workaround. The answer is the opt-in hairpin `ap.uplink = "tunnel"` (#42):
+it gives the AP a real uplink through `phone-tun`, so Android validates it and
+keeps the association. `phone-wifi-reconnect` still applies the two
+client-side globals (`network_avoid_bad_wifi=0`, `wifi_always_requested=1`) as
+belt-and-braces. USB tethering remains a fallback, not the unattended path. The
+earlier
+[MBanucu/phone-link-proxy#4](https://github.com/MBanucu/phone-link-proxy/issues/4)
 acceptance run finished inside the first ~30 s window, so it shows the
 forwarding loop is gone, not that the link is stable.
 
@@ -286,13 +294,17 @@ Consequences worth knowing:
 - With the old shared uplink the AP link was `NOT_METERED` and even `VALIDATED`
   (the laptop's shared uplink answered the phone's validation probe), so
   Android did **not** hand the default route back to mobile data by itself. The
-  90 s observation in trap 8 did not generalise. The module no longer advertises
-  an uplink, so the link-only AP fails validation and mobile data stays the
-  default — but this phone then drops the association after 34 s (#11). The
-  acceptance run in
-  [issue #4](https://github.com/MBanucu/phone-link-proxy/issues/4) is therefore
-  not closed; the pending 30-minute screen-off run in #11 is what would confirm
-  a stable link.
+  90 s observation in trap 8 did not generalise. The default module no longer
+  advertises an uplink, so the link-only AP fails validation, mobile data stays
+  the default, and this phone drops the association after 34 s. The opt-in
+  hairpin (`ap.uplink = "tunnel"`) advertises the laptop as router and DNS and
+  sends the phone's probe through `phone-tun`, so the AP validates and stays
+  associated. Both the drop and the successful 30-minute screen-off run are
+  recorded in
+  [MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11),
+  now closed and superseded by the hairpin; the earlier
+  [MBanucu/phone-link-proxy#4](https://github.com/MBanucu/phone-link-proxy/issues/4)
+  run showed the forwarding loop was gone, not that the link was stable.
 - Anything replacing the app must make the same request and bind to it.
   `Socket(host, port)` on an unvalidated/validated Wi-Fi default is exactly the
   loop described above.
@@ -352,15 +364,20 @@ adb shell 'grep -n 10323 /data/local/tmp/conn.txt'
    `curl --interface wlp110s0` bypasses the TUN and is the control that proves the
    proxy carries the traffic (`000` on the hotspot, `200` through the tunnel).
 8. **Android's no-internet Wi-Fi.** An AP without an uplink is unvalidated. With
-   the link-only AP the phone keeps mobile data as the default network, but it
-   does not stay associated: 34 s in the DHCP-only run, 94 s with a router
-   option added, and the listener closes at the drop and `phone-tun` stops.
-   That is the #11 blocker; the 30-minute screen-off acceptance run is still
-   pending. The module used to give the AP a shared uplink, so it could come up
-   `VALIDATED` and take the default route itself — that is the state the
-   cellular section above was measured in. It now runs the AP DHCP-only and
-   drops forwarded AP traffic, which is the intended design but not yet a
-   stable unattended link.
+   the link-only default the phone keeps mobile data as the default network, but
+   it does not stay associated: 34 s in the DHCP-only run, 94 s with a router
+   option added, and the listener closes at the drop and `phone-tun` stops. The
+   drop is recorded in
+   [MBanucu/phone-link-proxy#11](https://github.com/MBanucu/phone-link-proxy/issues/11),
+   which is closed: the 30-minute screen-off run passed, and the hairpin
+   superseded the workaround. The fix is the opt-in hairpin
+   (`ap.uplink = "tunnel"`, #42), which gives the AP a real uplink through
+   `phone-tun` so Android validates it and keeps the association. The module
+   used to give the AP a shared uplink, so it could come up `VALIDATED` and take
+   the default route itself — that is the state the cellular section above was
+   measured in. The default now runs the AP DHCP-only and drops forwarded AP
+   traffic; `"tunnel"` is the validated form of the same topology. The decision
+   is in [ap-topology](ap-topology.md).
 
 ## Verified results
 
