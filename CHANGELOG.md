@@ -138,6 +138,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   assertions. The streaming flush, `--jobs` interleaving and repair order are
   unchanged, and the four `tests/*.test.sh` files are gone. The live repair
   suite `tests/live/doctor-fix-proxy.sh` is #144, not part of this port.
+- The Python suite runs its modules in parallel (#153). Every case still runs
+  the command under test as a fresh process in its own sandbox; the `python-tests`
+  check now starts `tests/python/run.py`, which keeps one module per CPU in
+  flight and prints their output in discovery order. The same 506 cases take
+  1 min 37 s–3 min 17 s on the four-core reference machine depending on load,
+  against 3 min 21 s serially warm (6 min 29 s cold); the flake check measured
+  2 min 2 s. The 12 proxy modules take 43 s instead of the 99.9 s their shell
+  suites took. `--jobs 1` reproduces the serial order.
 
 ### Removed
 
