@@ -6,6 +6,7 @@ let
     fallbackOn
     apOn
     apHairpin
+    apFallback
     tunnelConfig
     ;
 in
@@ -38,6 +39,16 @@ pkgs.runCommand "phone-link-module-check" { } ''
   grep -qF 'PHONE_AP_SSID=TestLink' "$rejoin"
   grep -qF 'PHONE_AP_REJOIN_STATE=/run/phone-link/ap-rejoin.last' "$rejoin"
   grep -qF 'android-tools' "$rejoin"
+  grep -qF 'python3 -m phone_link.unit.ap_rejoin' "$rejoin"
+  ! grep -qF 'phone-ap-rejoin.sh' "$rejoin"
+  # The 2.4 GHz fallback is installed as the executable /etc tool that
+  # phone-ap-up calls, and the boot unit runs the same Python module.
+  fallback=${apFallback.systemd.services.phone-link-ap-fallback.serviceConfig.ExecStart}
+  grep -qF 'python3 -m phone_link.unit.ap_fallback' "$fallback"
+  ! grep -qF 'phone-ap-fallback.sh' "$fallback"
+  fallback_tool=${apFallback.environment.etc."phone-link/ap-fallback.sh".source}
+  test -x "$fallback_tool"
+  grep -qF 'python3 -m phone_link.unit.ap_fallback' "$fallback_tool"
   # The hairpin ruleset is exactly what the unit loads: the accept
   # comes before the drop, and the NAT is a separate scoped table.
   hairpin=${pkgs.writeText "phone-link-ap-hairpin.nft" apHairpin.phoneLink.ap.ruleset}

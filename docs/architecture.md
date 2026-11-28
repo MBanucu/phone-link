@@ -21,8 +21,10 @@ flake.nix  →  modules/*.nix  →  lib/python/* + lib/*.sh  →  bin/*  →  te
   one module per feature under `commands/` (`adb`, `wifi`, `usb`, `ap`,
   `tunnel`, `repair`, `install`, `proxy`; shared helpers in `common`),
   `python/phone_doctor/` the checker (one module per symptom group),
-  `python/phone_link_gui/` the GTK4 panel; `lib/*.sh` are the helpers the units
-  run (tunnel toggle, AP rejoin, fail-open).
+  `python/phone_link_gui/` the GTK4 panel, and `python/phone_link/unit/` the
+  decisions the systemd units run (tunnel toggle, AP rejoin, 2.4 GHz
+  fallback); `lib/*.sh` is `phone-net.sh`'s shared settings and the fail-open
+  watchdog that still moves under #116.
 - `bin/` — one shim per command. A shim only resolves `PYTHONPATH` and hands
   over to `phone_link.commands`; the implementation is never here.
 - `pyproject.toml` — tooling only, no build: the ruff rule set (the default

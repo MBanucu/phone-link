@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Hermetic tests for lib/phone-ap-rejoin.sh: stub iw, adb and sleep, and drive
-# the station/AP/USB state through files. No phone, no radio, no root.
+# Hermetic tests for lib/python/phone_link/unit/ap_rejoin.py: stub iw, adb and
+# sleep, and drive the station/AP/USB state through files. No phone, no radio,
+# no root.
 set -u
 
-BASH_BIN=$(command -v bash)
+PYTHON_BIN=$(command -v python3)
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SCRIPT=$ROOT/lib/phone-ap-rejoin.sh
+PYTHON_LIB=$ROOT/lib/python
 
 . "$ROOT/tests/lib/harness.sh"
 suite --no-home
@@ -88,7 +89,8 @@ export PHONE_AP_ADB=$STUBS/adb
 export PHONE_AP_SLEEP=$STUBS/sleep
 
 run() {
-  "$BASH_BIN" "$SCRIPT" >"$LOG/out" 2>"$LOG/err"
+  PYTHONPATH=$PYTHON_LIB PYTHONDONTWRITEBYTECODE=1 \
+    "$PYTHON_BIN" -m phone_link.unit.ap_rejoin >"$LOG/out" 2>"$LOG/err"
   status=$?
   cat "$LOG/out" "$LOG/err" >>"$LOG/output"
   return "$status"
@@ -153,6 +155,9 @@ grep -qx -- "-d shell cmd wifi connect-network $SSID wpa2 $PSK" "$LOG/connect" \
   || ok "a successful connect does not toggle the radio"
 [ -s "$STATE" ] && ok "a successful attempt writes the throttle state" \
   || bad "a successful attempt writes the throttle state"
+mode=$(stat -c %a "$STATE" 2>/dev/null || true)
+[ "$mode" = 644 ] && ok "the throttle state is 0644 like the shell redirect" \
+  || bad "the throttle state is 0644 like the shell redirect (mode ${mode:-missing})"
 
 # 5. connect-network does not help: the radio toggle runs once and the phone
 #    comes back through it.
