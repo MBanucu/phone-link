@@ -36,7 +36,8 @@ def read_env_file(pathname: str) -> dict[str, str]:
     """
     values: dict[str, str] = {}
     try:
-        text = open(pathname, encoding="utf-8").read()
+        with open(pathname, encoding="utf-8") as handle:
+            text = handle.read()
     except OSError:
         return values
     for raw in text.splitlines():
