@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# Run the hermetic suites, all of them or exactly the ones a pattern names.
+# Run the hermetic shell suites, all of them or the ones a pattern names.
 #
-#   tests/run                       every tests/*.test.sh
-#   tests/run 'phone-ap-*'          the AP suites
-#   tests/run phone-ap-up phone-doctor
+#   tests/run                       every tests/*.test.sh (none today)
+#   tests/run 'example-*'           the suites matching a glob
 #   tests/run --parallel 4          four at a time
 #   tests/run --timings             print the slowest suites too
 #
 # A pattern is a shell glob matched against the suite's file name and its name
 # without `.test.sh`, so both `phone-ap-*` and `phone-ap-up` work.  Quoting the
 # pattern keeps the shell from expanding it against the current directory.
+# There are no shell suites today: the hermetic suites are Python under
+# tests/python/.  With no patterns this prints that and exits 0, so the flake's
+# `script` target still exercises the runner; a pattern that matches nothing is
+# still an error.
 #
 # Each suite runs from the checkout root with its own temporary directory and
 # its output is printed once it finishes, followed by a PASS/FAIL line and the
@@ -132,10 +135,28 @@ for file in tests/*.test.sh; do
 done
 
 if [ "${#suites[@]}" -eq 0 ]; then
-  printf 'tests/run: no suite matches' >&2
-  printf ' %s' "${patterns[@]}" >&2
-  printf '\n' >&2
-  exit 2
+  # A pattern that selects nothing is a typo. No suite files at all is the
+  # current state: the hermetic suites are Python, under tests/python/, and the
+  # `python-tests` check runs them. Keeping this case a success means the
+  # flake's `script` target still proves the runner works without inventing a
+  # shell suite to keep it busy.
+  if [ "${#patterns[@]}" -gt 0 ]; then
+    printf 'tests/run: no suite matches' >&2
+    printf ' %s' "${patterns[@]}" >&2
+    printf '\n' >&2
+    exit 2
+  fi
+  if [ "$list_only" -eq 1 ]; then
+    exit 0
+  fi
+  printf '0 shell suites: the hermetic suites are Python (tests/python/)\n'
+  printf '\n0 suite(s): 0 passed, 0 failed in 0.000 s\n'
+  if [ -n "$timings_file" ]; then
+    mkdir -p "$(dirname "$timings_file")" || exit 1
+    printf 'suite,part,ms\n' >"$timings_file" || exit 1
+    printf '\ntimings: %s\n' "$timings_file"
+  fi
+  exit 0
 fi
 
 if [ "$list_only" -eq 1 ]; then

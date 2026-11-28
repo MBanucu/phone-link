@@ -9,26 +9,31 @@ Run every target with `nix flake check`; run one with
 | `gui-registry` | the packaged GUI imports GTK4/libadwaita and its table matches the scripts |
 | `gui` | the real window, every page and the log window construct under Xvfb, and a streamed refresh keeps the rows while marking them pending |
 | `package` | every script in the flake exists, is executable, kept its wrapped `PATH`, and `phone-net-status` prints a status |
-| `shellcheck` | `bin/`, `tests/run` and every tracked `*.sh` under `tests/` — the suites, the shared harness, `check-timings.sh`, the live scripts and their settings — are clean at shellcheck warning level |
+| `shellcheck` | `bin/`, `tests/run` and every tracked `*.sh` under `tests/` — the launchers, the shared harness, `check-timings.sh` — are clean at shellcheck warning level |
 | `python` | every module under `lib/python/` compiles without being imported; GTK is not loaded |
-| `python-lint` | `ruff check` and `ruff format --check` over the tree, and `mypy` over `lib/python/` and `tests/python/` with the rule set in `pyproject.toml`; the GUI is checked too, with GTK's missing stubs ignored |
-| `python-tests` | every module under `tests/python/` runs against one harness that builds fake `adb`/`curl`/`avahi-browse`/`nmcli`; it covers the doctor and its repair path, the proxy and fix commands, adb and Wi-Fi, tether and unlock, the link, GUI, registry and net suites, and the AP and unit helpers — one module per CPU, with a four-minute budget on the four-core reference machine |
+| `python-lint` | `ruff check` and `ruff format --check` over the tree, and `mypy` over `lib/python/`, `tests/python/` and `tests/live/` with the rule set in `pyproject.toml`; the GUI is checked too, with GTK's missing stubs ignored |
+| `python-tests` | every module under `tests/python/` runs against one harness that builds fake `adb`/`curl`/`avahi-browse`/`nmcli`; it covers the doctor and its repair path, the proxy and fix commands, adb and Wi-Fi, tether and unlock, the link, GUI, registry and net suites, the AP and unit helpers, and the live harness's parsers and read-only modes — one module per CPU, with a four-minute budget on the four-core reference machine |
 | `format` | `flake.nix`, every `.nix` under `modules/` and `tests/module/` discovered from the directories is nixfmt-clean |
 | `module` | the module generates the expected sing-box config and units (5 s probe, 20 s first run, AP DHCP hole, a DHCP-only AP with no router/DNS option, an nftables forward drop that also works with the firewall off, an opt-in hairpin with one accepted client, a scoped masquerade and DHCP router/DNS, a default-on fail-open watchdog with that hairpin and an explicit off switch, an opt-in AP autoconnect that leaves the profile link-only, an opt-in rejoin watchdog, an optional `cfg80211.ieee80211_regdom` kernel parameter that merges with existing ones, pinned resolver, never started at boot) and defines nothing when disabled |
-| `script` | `tests/hairpin-measure.test.sh`, the one remaining shell suite, runs hermetically with stub `adb`/`curl`/`avahi-browse`; [architecture](architecture.md#i-want-to) shows how to run it |
+| `script` | the shell-suite runner; there are no `tests/*.test.sh` today, so it prints `0 shell suites` and succeeds, and a future suite an issue justifies is picked up automatically |
 
 The `python-tests` check runs every module under `tests/python/`: the doctor and
 its repair path, the proxy and fix commands, adb and Wi-Fi, tether and unlock,
-the link, GUI, registry and net suites, and the AP and unit helpers. It also
-covers the `--json-stream` event order and its reconstruction of the `--json`
-payload, the GUI's stream parser and pending/result/error state machine without
-GTK, `phone-doctor-fix` and the fix scripts. The AP regulatory domain has its
-own module: captured `iw reg get`/`iw phy` output for `country 00` and `DE`, the
-shared parser, the doctor's `ap_channel` ok/warn/skip cases, and `phone-ap-up`
-failing before any activation when the channel is passive-only.
+the link, GUI, registry and net suites, the AP and unit helpers, and the live
+harness. It also covers the `--json-stream` event order and its reconstruction
+of the `--json` payload, the GUI's stream parser and pending/result/error state
+machine without GTK, `phone-doctor-fix` and the fix scripts. The AP regulatory
+domain has its own module: captured `iw reg get`/`iw phy` output for `country 00`
+and `DE`, the shared parser, the doctor's `ap_channel` ok/warn/skip cases, and
+`phone-ap-up` failing before any activation when the channel is passive-only.
 
-The `script` check now runs only `hairpin-measure`, because it drives the live
-hairpin script rather than a Python command.
+The live harness moved to Python in #144. `test_live_parsers.py` asserts the
+twelve values its `--self-test` prints and the URL/adb-route guards,
+`test_live_hairpin.py` carries the removed shell suite's thirty assertions
+(plan, check, compare, usage and the captured start), and
+`test_live_doctor_fix.py` pins the repair harness's root guard and its refusal
+to run as the daily package. The `script` check is the runner with no suites
+today, kept so a future shell suite cannot be added and silently skipped.
 
 ### The doctor suite runs in Python
 
@@ -44,9 +49,9 @@ list is the shell suite's frozen 48 numbered sections and 179 assertions;
 `test_case_inventory` fails if a case is unmapped or the total drifts from 179.
 The four modules beside it, `test_doctor_context.py`, `test_doctor_parallel.py`,
 `test_doctor_stream.py` and `test_doctor_fix.py`, cover the rest of the doctor
-and its repair path. `hairpin-measure` is the only suite still on the shell
-runner (`script`), because it drives live tooling rather than a Python command;
-[architecture](architecture.md) has the recipe for adding a case.
+and its repair path. The live harness joined it in #144; no suite is on the
+shell runner (`script`) today, and [architecture](architecture.md) has the
+recipe for adding a Python case.
 
 ### The Python suite runs a module at a time, in parallel
 
@@ -86,7 +91,9 @@ and `SYSTEM=` selects another system. CI is unchanged: it still runs
 `nix build .#checks.x86_64-linux.script` times itself: `timings.csv` in the
 output has a row per suite and, where a suite knows them, a row per part, and
 the build log ends with the five slowest, so the question "which suite got
-slower" is answered by the log that asked it. A store path cannot be compared with the
+slower" is answered by the log that asked it. With no shell suites today the
+table is empty; the check still proves the runner and will time a suite a future
+issue justifies. A store path cannot be compared with the
 last one, so `tests/check-timings.sh` builds the check, appends the rows to
 `result-checks/timings.csv` (append-only, keyed by run, like
 `result-live/timings.csv`) and prints every suite beside the last time it was
@@ -113,7 +120,8 @@ and the old one to go away.
 ### Live end-to-end test
 
 `tests/live/doctor-fix-proxy.sh` breaks the setup on purpose and checks that the
-doctor repairs it. It runs the app's **test build**
+doctor repairs it. The `.sh` file is a launcher over
+`tests/live/phone_live/doctor_fix.py`; the same command line is unchanged. It runs the app's **test build**
 (`org.phonelink.proxy.test`, from a checkout of the app's repository built
 once — `PHONE_PROXY_APP`, default `../phone-link-proxy` — listening on 18080) so
 a run never costs the phone the proxies the daily build has saved, and it
@@ -154,9 +162,12 @@ hairpin latency/8 MB transfer, the laptop's 500 sequential / 200-at-40 / 5 x
 8 MB soaks, proxy client headroom, battery over 30 minutes, the shared path,
 fallback (needs #46) and bootstrap (needs #43/#44). A normal run is read-only
 with respect to the network and the phone; `--fallback` is explicit because it
-stops the tunnel, and restores it with a trap. `--check` and `--dry-run` need no
+stops the tunnel, and restores it with a `finally`. `--check` and `--dry-run` need no
 phone or root. `docs/hairpin-measure.md` is the runbook, including what stays
-`UNAVAILABLE` until the feature is live and the before/after table for #47.
+`UNAVAILABLE` until the feature is live and the before/after table for #47. The
+driver is `tests/live/phone_live/hairpin.py`; `--self-test`, `--dry-run`,
+`--check` and `--compare` are the same commands and the dry-run text is
+byte-for-byte the shell's.
 
 ```sh
 sudo tests/live/hairpin-measure.sh --check

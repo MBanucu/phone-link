@@ -7,7 +7,9 @@
 #   tests/check.sh --list
 #
 # `fast` builds format, shellcheck, python, python-lint, python-tests, module
-# and script in that order and stops at the first failure, naming it. `all` is
+# and script in that order and stops at the first failure, naming it. `script`
+# runs the shell-suite runner; there are no shell suites today (#144), so it
+# proves the runner still works and that no suite was left behind. `all` is
 # `nix flake check`, the gate CI runs. Each target is one
 # `nix build .#checks.x86_64-linux.<name>`, so there is one definition of every
 # check and nothing extra to install but nix.
@@ -33,7 +35,7 @@ usage: tests/check.sh <target>
   python-lint    ruff check, ruff format --check and mypy over lib/python/ and tests/python/
   python-tests   the migrated Python suite under tests/python/
   module         the NixOS module's generated config and units
-  script         every hermetic tests/*.test.sh suite
+  script         the shell-suite runner (no tests/*.test.sh today)
   package        every script is installed, executable and kept its wrapped PATH
   registry       the action table matches the scripts
   gui-registry   the packaged GUI imports GTK and matches the scripts
@@ -54,7 +56,7 @@ list_targets() {
     python-lint 'ruff check, ruff format --check and mypy over lib/python/ and tests/python/' \
     python-tests 'the migrated Python suite under tests/python/' \
     module "the NixOS module's generated config and units" \
-    script 'every hermetic tests/*.test.sh suite' \
+    script 'the shell-suite runner (no tests/*.test.sh today)' \
     package 'every script is installed, executable and kept its wrapped PATH' \
     registry 'the action table matches the scripts' \
     'gui-registry' 'the packaged GUI imports GTK and matches the scripts' \

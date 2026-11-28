@@ -3,7 +3,8 @@
 `tests/live/hairpin-measure.sh` records the before/after numbers for
 [#47](https://github.com/MBanucu/phone-link/issues/47): phone latency and an
 8 MB transfer, the laptop's 500/200/8 MB soaks, proxy client headroom, battery
-over 30 minutes, the concurrent path, cellular fallback and AP bootstrap.
+over 30 minutes, the concurrent path, cellular fallback and AP bootstrap. The
+`.sh` file is a launcher over `tests/live/phone_live/hairpin.py`.
 
 It does **not** enable the hairpin. A normal run reads the feature that is
 already live and leaves every network setting alone. The one exception is
@@ -114,8 +115,9 @@ sudo env PHONE_MEASURE_ALLOW_FALLBACK=1 \
 
 It stops `phone-tun-toggle.timer` and then `phone-tun.service`, opens a TCP :443
 connection to `1.1.1.1` from the phone once a second, records the first
-success, then restores the timer and the tunnel. A trap restores both if the run is interrupted. If the
-laptop is still down after a killed run, restore by hand:
+success, then restores the timer and the tunnel. A `finally` restores both if
+the run is interrupted. If the laptop is still down after a killed run, restore
+by hand:
 
 ```sh
 sudo systemctl start phone-tun-toggle.timer
@@ -183,7 +185,7 @@ Acceptance from #47:
   forwarding, and it does not write to the phone. `adb shell` is read-only.
 - `--fallback` is the only run that changes live networking. It requires #46,
   root, `PHONE_MEASURE_ALLOW_FALLBACK=1`, and restores the timer and tunnel on
-  exit with a trap.
+  exit with a `finally`.
 - To roll the **feature** back, set `phoneLink.ap.uplink = "none"` (the default)
   in the NixOS configuration and `nixos-rebuild switch`, or boot the previous
   generation. The harness itself has nothing to undo.
@@ -215,7 +217,9 @@ Acceptance from #47:
 
 ## No-phone paths
 
-These never call adb, `nft`, curl or the network and need no root:
+`--self-test`, `--dry-run` and `--compare` never call adb, `nft`, curl or the
+network and need no root. `--check` is read-only: it looks at the host and, when
+a phone is attached, at the phone, and writes nothing.
 
 ```sh
 tests/live/hairpin-measure.sh --self-test   # parsers, URL guard, rule matcher
@@ -224,4 +228,6 @@ tests/live/hairpin-measure.sh --check       # also works with no phone attached
 tests/live/hairpin-measure.sh --compare A B
 ```
 
-`tests/hairpin-measure.test.sh` exercises all four in `nix flake check`.
+The driver is `tests/live/phone_live/hairpin.py`; the `.sh` name is the
+launcher. `tests/python/phone_link_tests/test_live_hairpin.py` and
+`test_live_parsers.py` exercise the no-phone paths in `nix flake check`.

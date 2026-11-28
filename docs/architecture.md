@@ -23,8 +23,8 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
   `python/phone_doctor/` the checker (one module per symptom group),
   `python/phone_link_gui/` the GTK4 panel, and `python/phone_link/unit/` the
   decisions the systemd units run (tunnel toggle, AP rejoin, 2.4 GHz fallback,
-  hairpin fail-open). The live harness keeps its own settings in
-  `tests/live/lib/phone-net.sh`; nothing under `lib/` is shell.
+  hairpin fail-open). `tests/live/phone_live/` is the Python live harness; its
+  two `.sh` files are launchers. Nothing under `lib/` is shell.
 - `bin/` — one shim per command. A shim only resolves `PYTHONPATH` and hands
   over to `phone_link.commands`; the implementation is never here.
 - `pyproject.toml` — tooling only, no build: the ruff rule set (the default
@@ -32,9 +32,10 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
   `ignore_missing_imports`, read by the `python-lint` check. The packages are
   imported through `PYTHONPATH`, never installed from a wheel.
 - `tests/` — `tests/python/phone_link_tests/` holds the ported suites and runs
-  as the `python-tests` check; `tests/hairpin-measure.test.sh` is the one
-  remaining shell suite (it drives live tooling) and runs from `script`;
-  `tests/live/` needs the real phone and is never part of `nix flake check`.
+  as the `python-tests` check; `tests/live/` is the Python live harness, whose
+  launchers are the only shell left there and whose pure parts are tested by
+  `test_live_*` modules. No shell suite remains, so `script` runs the empty
+  runner; nothing under `tests/live/phone_live/` is part of `nix flake check`.
 - `docs/` — this map, `options.md`, `scripts.md`, `commands.md`, `checks.md`,
   `operations.md`, `phone-network.md` (measured behaviour and traps) and
   `hairpin-measure.md` (the live runbook).
@@ -51,15 +52,16 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
 | Add or change a test | a module under `tests/python/phone_link_tests/`; `test_doctor.py` also needs its `CASES` row and assertion count | the module itself with `python3 -m unittest tests.python.phone_link_tests.test_<name>`; then `bash tests/check.sh fast` for the cheap set |
 | Change the GUI | `lib/python/phone_link_gui/app.py` (pages beside it); argv still comes from `lib/python/phone_link/actions.py` | `nix build .#checks.x86_64-linux.gui` and `.#checks.x86_64-linux.gui-registry` |
 | Change the proxy install | `lib/python/phone_link/commands/install.py` (`phone_proxy_install`); the app itself is `MBanucu/phone-link-proxy` | `python3 -m unittest tests.python.phone_link_tests.test_proxy_install` |
+| Change the live harness | `tests/live/phone_live/` (parsers, evidence, drivers); the `.sh` files are launchers only | `python3 -m unittest tests.python.phone_link_tests.test_live_hairpin` and `test_live_parsers`; the live run is a maintenance window, never CI |
 
 [`nix build .#checks.x86_64-linux.format`](checks.md) guards the Nix files,
 [`shellcheck`](checks.md) guards `bin/` and every `*.sh` under `tests/`,
 [`python`](checks.md) compiles `lib/python/`, and
 [`python-lint`](checks.md) runs ruff and mypy over it against `pyproject.toml`.
-Every ported suite
-runs through the `python-tests` check inside `nix flake check`, and
-`hairpin-measure` through `script`; [checks.md](checks.md) has the full table
-and how to run one target.
+Every ported suite, including the live harness's hermetic `test_live_*`
+modules, runs through the `python-tests` check inside `nix flake check`;
+`script` is the empty shell runner today. [checks.md](checks.md) has the full
+table and how to run one target.
 
 ## Add a case to the Python doctor suite
 

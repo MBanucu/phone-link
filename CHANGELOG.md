@@ -25,16 +25,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tests/live/doctor-fix-proxy.sh --help` prints the usage and exits 0 as the
   normal user (#147). The root guard ran before the arguments were read, so
   asking what the destructive harness does was answered with the sudo refusal.
+- A socks measurement with a secrets file that has no `PHONE_SOCKS_PASS` now
+  reports `UNAVAILABLE` instead of building `user:@host` and sending an empty
+  password (#144). The bash `proxy_password` suppressed the missing-key error
+  and still returned success.
 
 ### Changed
 
+- The laptop's live harness is Python (#144). `tests/live/hairpin-measure.sh`
+  and `tests/live/doctor-fix-proxy.sh` keep their names and command lines but
+  are launchers over `tests/live/phone_live/`: the parsers, the nft rule
+  matcher, the URL guard, the nanosecond-to-Mbit/s helper, the evidence rows,
+  the before/after table and both drivers are imported once instead of being
+  re-read as bash. The hermetic suite `tests/hairpin-measure.test.sh` moved to
+  `tests/python/phone_link_tests/test_live_parsers.py`,
+  `test_live_hairpin.py` and `test_live_doctor_fix.py` — the same 30 assertions
+  and the 12 self-test values, plus the repair harness's root and daily-package
+  refusals — and `--dry-run` prints the shell's text byte for byte.
+  `tests/live/lib/phone-net.sh` is gone: the harness reads
+  `/etc/phone-link/env` through `phone_link.config`, with the same variable
+  names and defaults. No `tests/*.test.sh` remains, so the `script` check now
+  runs the empty runner and says `0 shell suites`; a future suite an issue
+  justifies is still picked up and timed. The safety rules are unchanged: the
+  root guard, the refusal to run as the daily package, fail-closed
+  `UNAVAILABLE` evidence, and the `finally` that restores `phone-tun` and its
+  toggle timer after `--fallback`.
+
 - The test documentation now describes the finished Python convergence
   (#159). `tests/README.md` names the Python module for every ported group and
-  the `python-tests` check, the doctor inventory is the frozen 48 sections and
-  179 assertions, and `tests/hairpin-measure.test.sh` is the one remaining
-  shell suite — it stays on `script` because it drives live tooling.
-  `docs/checks.md` and `docs/architecture.md` say the same and no longer quote
-  the retired 199-assertion doctor figure.
+  the `python-tests` check, and the doctor inventory is the frozen 48 sections
+  and 179 assertions. `docs/checks.md` and `docs/architecture.md` say the same
+  and no longer quote the retired 199-assertion doctor figure. The one shell
+  suite left at that point moved in #144, above.
 - `phone-doctor` no longer prints `ap role  local (this laptop owns the AP)`
   (#163). After #132 there is one AP role, so the line said the same thing on
   every declared host, and on a host with `phoneLink.ap.enable = false` it read

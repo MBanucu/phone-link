@@ -279,11 +279,11 @@
               '';
 
           # Everything a user or a maintainer runs: the entry points, then every
-          # tracked shell script under tests/ — the suites, the shared harness,
-          # check-timings.sh, the live runbooks and their settings — and any
-          # top-level lib/*.sh. Both lists are read from the directory, so a new
-          # suite or a new lib script cannot be forgotten; lib/ holds no shell
-          # today, and a future one is linted instead of escaping silently.
+          # tracked shell script under tests/ — the launchers, the shared
+          # harness, check-timings.sh, tests/run — and any top-level lib/*.sh.
+          # Both lists are read from the directory, so a new launcher or a new
+          # lib script cannot be forgotten; lib/ holds no shell today, and a
+          # future one is linted instead of escaping silently.
           shellcheck =
             pkgs.runCommand "phone-link-shellcheck"
               {
@@ -341,10 +341,11 @@
                 touch $out
               '';
 
-          # The ported Python suites (#117, #137, #139, #141, #142, #143): one
-          # harness that builds the fake adb/curl/avahi-browse/nmcli from a
-          # single place and the shell suites' assertions carried over case for
-          # case. It runs beside `script` while the remaining suites are shell.
+          # The ported Python suites (#117, #137, #139, #141, #142, #143,
+          # #144): one harness that builds the fake adb/curl/avahi-browse/nmcli
+          # from a single place and the shell suites' assertions carried over
+          # case for case, including the live harness's parsers and read-only
+          # modes.
           #
           # Each case still runs its command as a fresh process, which is the
           # harness's hermetic sandbox; `run.py` pays that the same way but
@@ -391,9 +392,10 @@
               ;
           };
 
-          # Hermetic CLI tests: stub adb/curl first on PATH, no phone, no network.
-          # The source script is used (not the wrapper), because wrapProgram
-          # prepends its own PATH and would shadow the stubs.
+          # The shell-suite runner, kept as a check so a future suite an issue
+          # justifies is picked up and timed. There are no tests/*.test.sh
+          # today: the hermetic suites moved to tests/python (#144), and the
+          # runner prints that and exits 0 rather than inventing a suite.
           #
           # The check also times itself. `timings.csv` in the output has a row per
           # suite (`total`) plus whatever rows a suite contributes about its own
