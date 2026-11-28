@@ -49,6 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prints the command, the exit status and the output instead of a bare
   `grep`.  `test_case_inventory` in each module freezes its shell section,
   case and assertion counts, and the twelve shell files are gone.
+- The repair suites run on the Python harness (#141). `phone-fix-apk`,
+  `phone-fix-internet`, `phone-fix-tunnel`, `phone-fix-mobile-data` and
+  `phone-fix-forwarding` are now one `test_fix.py` in
+  `tests/python/phone_link_tests`, case for case: the same 35 cases and 85
+  assertions, and the five `tests/*.test.sh` files are gone. The internet
+  suite keeps its three-step order — mobile data, USB tethering, then the
+  phone hotspot as the emergency bootstrap #133 leaves in place.
 
 ### Removed
 
