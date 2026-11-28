@@ -122,6 +122,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so a bare `START` resumes the configuration the app has stored; a genuinely
   empty index still names `phone-proxy-setup` and sends nothing.
 
+- The shell suites no longer read the host's `/etc/phone-link/env` (#130). The
+  harness points `PHONE_CONFIG_FILE` at a path that does not exist, so a
+  deployed `PHONE_PROXY_PORT` or similar cannot change a hermetic run; on a
+  host with the module installed, `phone-proxy-switch` went from 49/9 to 58/0
+  against the same tree. A suite that tests config loading still sets its own
+  file after `suite`.
+
 
 ## [0.20.1] - 2026-11-27
 

@@ -2,8 +2,10 @@
 
 The suites in this directory are hermetic: they stub `adb`, `curl`, `iw`,
 `nmcli`, `systemctl` and friends, and need no phone, no root and no network. The
-exceptions are `tests/live/`, which drive real hardware and are never part of
-`nix flake check`.
+harness also points `PHONE_CONFIG_FILE` at a path that does not exist, so a
+deployed `/etc/phone-link/env` cannot change a run; a suite that tests config
+loading sets its own file after `suite`. The exceptions are `tests/live/`, which
+drive real hardware and are never part of `nix flake check`.
 
 Every shell suite is a `tests/*.test.sh` file. `tests/run` finds them, and the
 flake's `script` check calls the same runner over the same glob, so a shell
