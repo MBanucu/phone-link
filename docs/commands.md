@@ -19,7 +19,7 @@ Python module, and Nix activation snippets.
 
 A new shell file over about 40 lines, or a new `tests/*.test.sh`, needs an issue
 saying why Python is not the answer. The files already there are migrated under
-#116 and #117, not expanded.
+#116, #117 and #144, not expanded.
 
 `tests/check.sh` is the one sanctioned large shell file in this repo: it turns
 `nix build` into one entry point and holds no logic of its own. The proxy repo's
@@ -129,11 +129,11 @@ the change**; the shim, `COMMANDS` entry and docs row are generated.
    `supports_check=True` only when `--check` exists, and a `Variant` for each
    documented non-default call. This is what the GUI shows.
 3. **The test.**
-   `tests/<name>.test.sh` — a hermetic suite with stub `adb`/`curl` and the
-   shared harness in [`tests/lib/harness.sh`](../tests/lib/harness.sh); name it
-   after the script. The flake runs `tests/*.test.sh`, so a suite outside that
-   glob never runs. [tests/README.md](../tests/README.md) has the harness and
-   the suite-to-change table.
+   `tests/python/phone_link_tests/test_<name>.py` — a hermetic case on the
+   shared Python harness, with stub `adb`/`curl`; name it after the script. The
+   `python-tests` check runs every test module under `tests/python/`, so a test
+   outside it never runs. [tests/README.md](../tests/README.md) has the harness
+   and the suite-to-change table.
 4. **Generate the mechanical files.**
 
    ```sh
@@ -161,7 +161,7 @@ PYTHONPATH=lib/python python3 -m phone_link.registry_gen --check
 PYTHONPATH=lib/python python3 -m phone_link check-registry $expected
 
 nix build .#checks.x86_64-linux.registry
-nix build .#checks.x86_64-linux.script
+nix build .#checks.x86_64-linux.python-tests
 nix build .#checks.x86_64-linux.shellcheck
 ```
 
@@ -172,17 +172,19 @@ table) and then the packaged `phone-link check-registry` with the packaged
 table's internal consistency (unique ids, known groups, executable scripts,
 `module:function`, usage) and, in a checkout, the generated files; passing the
 `bin/` list is what proves the packaged install has exactly those scripts.
-The flake's `script` check runs every `tests/*.test.sh`. When the recipe above
-is followed, both are green.
+The `python-tests` check runs every test module under `tests/python/`. The
+`script` check is the shell runner and has no suites today, so it only proves
+the runner still works. When the recipe above is followed, the registry and
+`python-tests` are green.
 
 ### Dry run
 
 A throwaway `phone-docs-example` added exactly as above — function in
 `commands/status.py`, one `Action` in `actions.py`, a tiny
-`tests/phone-docs-example.test.sh`, then `registry_gen --write` — passes
-`nix build .#checks.x86_64-linux.registry` and
-`nix build .#checks.x86_64-linux.script`. Remove the example before committing:
-a page that cannot be followed is worse than no page.
+`tests/python/phone_link_tests/test_docs_example.py`, then
+`registry_gen --write` — passes `nix build .#checks.x86_64-linux.registry` and
+`nix build .#checks.x86_64-linux.python-tests`. Remove the example before
+committing: a page that cannot be followed is worse than no page.
 
 ## Failure modes
 
@@ -198,7 +200,7 @@ a page that cannot be followed is worse than no page.
   second copy to keep in sync.
 - **A `module:function` or `usage` that the body does not have** fails
   `check-registry` before any command runs.
-- **A test outside `tests/*.test.sh`** is never run by the `script` check.
+- **A test outside `tests/python/`** is never run by the `python-tests` check.
 - **A second settings precedence** in a new command makes the doctor and the
   scripts disagree about which proxy port or module value is in use. Use
   `phone_link.settings` for configuration and `phone_link.phone` for secrets.

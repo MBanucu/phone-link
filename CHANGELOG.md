@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The recipe for a new command adds its test under
+  `tests/python/phone_link_tests/` and validates with the `python-tests` check,
+  not a `tests/*.test.sh` shell suite; the wording now matches the harness the
+  ported suites actually use (#120).
 - A hairpin summary is titled by its run mode, not `done` (#177). The driver
   sets the phase to `done` before writing `summary.md`, so a `--mode before`
   run also said `# Hairpin measurement — done`. The title now comes from the
