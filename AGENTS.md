@@ -55,13 +55,22 @@ rules the work here has settled into, not a style guide.
   `fix(scope): …`, `test(live): …`, `docs: …`, `chore(release): …`. The
   footer is `Co-Authored-By: Codebuff <noreply@codebuff.com>` and nothing else.
 - **No secrets in scripts or in the repository.** Passwords come from
-  `/etc/nixos/phone-socks-secrets` (or `PHONE_*` variables) at run time.
+  `$PHONE_SECRETS` or `/etc/nixos/phone-socks-secrets` at run time; a readable
+  copy is linked at `~/.config/phone-tools/phone-socks-secrets`, so device work
+  does not need `sudo` just to read the PIN. The PIN never goes on a command
+  line, in a log or in an issue.
 - **The live drivers import once.** `tests/live/*.sh` are launchers; the run
   lives in `tests/live/phone_live/`. Editing a Python module while a run is
   executing no longer re-reads a half-written file, but do not replace a
   launcher mid-run: the next invocation is what should see the change.
 - **A speed claim needs a measurement.** Say what was measured and by how much,
   or leave the number out.
+- **A release is the agent's decision.** When a change needs a tag before a
+  consumer can use it, do the whole release in the same piece of work: bump
+  the version, make sure CI is green, tag `vX.Y.Z`, push it, verify the
+  published coordinate resolves and record the result in `CHANGELOG.md`. Do not
+  stop to ask; green CI, one issue per PR and no secret in the artifact are the
+  gates that remain.
 - **Leave the tree green.** `bash tests/check.sh fast` (format, shellcheck,
   python, module and script, stopping at the first failure) before pushing;
   `nix flake check` is the gate CI runs. `tests/check.sh all` is that same
