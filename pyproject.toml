@@ -9,7 +9,7 @@
 
 [project]
 name = "phone-link"
-version = "0.20.2"
+version = "0.21.0"
 description = "Scripts and NixOS module for using an Android phone as a Wi-Fi uplink"
 readme = "README.md"
 license = "MIT"

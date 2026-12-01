@@ -12,7 +12,7 @@
         "aarch64-linux"
       ];
       eachSystem = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-      version = "0.20.2";
+      version = "0.21.0";
 
       # The shared unlock/reboot toolkit. The sdist URL is explicit because
       # `fetchPypi` would build a hyphenated filename (`phone-tools-…`) while
