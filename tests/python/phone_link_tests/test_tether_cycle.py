@@ -8,9 +8,9 @@ is left off; and that a restore which never becomes healthy is an error.
 ``CASES`` names each numbered section and its assertion count.
 
 The adb answer is local because the command reads ``sys.usb.config`` and writes
-the ``svc usb`` functions; the three helpers are stubbed beside it, as the shell
-suite stubbed them, so the cycle is tested without net-check, phone-unlock or
-phone-usb-tether-check.
+the ``svc usb`` functions; the helpers are stubbed beside it, as the shell
+suite stubbed them, so the cycle is tested without net-check, phone-state,
+phone-unlock or phone-usb-tether-check.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from dataclasses import dataclass
 
 from . import fixtures
 from .harness import BASH, Case, Run
+from .stubs import PHONE_STATE
 
 ADB = r"""
 args=("$@")
@@ -31,7 +32,6 @@ case "${args[0]:-}" in
     args=("${args[@]:1}")
     case "${args[*]}" in
       "getprop sys.usb.config") cat "$LOG/usb" ;;
-      "dumpsys window policy") printf '  showing=true\n' ;;
       "input keyevent KEYCODE_SLEEP") printf 'sleep\n' >>"$LOG/actions" ;;
       "svc usb setScreenUnlockedFunctions rndis,adb")
         printf 'screen rndis,adb\n' >>"$LOG/actions"
@@ -109,6 +109,7 @@ class TetherCycleCase(Case):
         self.sandbox.answer("adb", ADB)
         for name, answer in (
             ("net-check", NET_CHECK),
+            ("phone-state", PHONE_STATE),
             ("phone-unlock", UNLOCK),
             ("phone-usb-tether-check", TETHER_CHECK),
         ):
@@ -140,6 +141,7 @@ class TetherCycleCase(Case):
             "devices", "List of devices attached\nXPLO2EEA0001541\tdevice\n"
         )
         self.sandbox.write_log("usb", "rndis,adb\n")
+        self.sandbox.write_log("keyguard", "true\n")
         self.sandbox.write_log("health_text", "200")
         self.sandbox.write_log("health_rc", "0")
         for name in ("actions", "fail_once"):

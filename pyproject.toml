@@ -1,7 +1,20 @@
-# Tooling only: the packages under lib/python/ are imported through PYTHONPATH
-# by the bin/ shims and the Nix wrappers, not installed from a wheel. This file
-# exists so ruff and mypy have one configuration, and so `nix flake check` runs
-# exactly what a maintainer runs by hand.
+# Tooling and runtime metadata: the packages under lib/python/ are imported
+# through PYTHONPATH by the bin/ shims and the Nix wrappers, not installed from
+# a wheel. This file exists so ruff and mypy have one configuration, so `nix
+# flake check` runs exactly what a maintainer runs by hand, and so the pinned
+# shared toolkit is declared where a checkout can install it with pip.
+#
+# Keep the version in step with `version` in flake.nix; the flake pins the same
+# phone-tools release for the Nix closure.
+
+[project]
+name = "phone-link"
+version = "0.20.2"
+description = "Scripts and NixOS module for using an Android phone as a Wi-Fi uplink"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = ["phone-tools==0.1.4"]
 
 [tool.ruff]
 target-version = "py313"

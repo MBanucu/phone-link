@@ -12,6 +12,8 @@ or docs row.
 - ``action``  -- a function in `phone_link.commands.<area>`;
 - ``doctor``  -- the `phone_doctor` package (an action, but not a commands
   function);
+- ``exec``    -- a shim over one installed command (the shared `phone-tools`
+  package), with no Python body here;
 - ``cli``     -- the shared `phone-link` CLI;
 - ``gui``     -- the GTK4 panel;
 - ``tool``    -- a hand-written shell tool, listed here but not generated.
@@ -50,7 +52,7 @@ GROUP_ICONS = {
     "maintenance": "applications-system-symbolic",
 }
 
-ACTION_KINDS: tuple[str, ...] = ("action", "doctor")
+ACTION_KINDS: tuple[str, ...] = ("action", "doctor", "exec")
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,12 @@ class Action:
     module: str = ""
     function: str = ""
     kind: str = "action"
+    # kind="exec": the installed command the shim hands over to, the arguments
+    # it always adds, and the command that answers --check when it is not the
+    # same one (phone-unlock's --check is phone-state).
+    exec_command: str = ""
+    exec_args: tuple[str, ...] = ()
+    check_command: str = ""
     gui: bool = True
     root: bool = False
     supports_check: bool = False
@@ -415,15 +423,17 @@ SCRIPTS: tuple[Action, ...] = (
         "phone-unlock",
         "phone",
         "Unlock the phone",
-        "Wake, swipe and enter the PIN from the root-only secrets file.",
+        "Run the shared phone-tools unlock; the PIN comes from the secrets file.",
         doc=(
-            "unlock the lock screen with `PHONE_PIN` from the secrets file (`--check` "
-            "only reports locked/unlocked)"
+            "run the shared `phone-tools` unlock: wake, clear the keyguard and enter "
+            "`PHONE_PIN` from `$PHONE_SECRETS` (or the secrets file), never a `--pin` "
+            "argument; `--check` prints the `phone-state` report and keeps its exit "
+            "status, including 3 when no serial can be chosen"
         ),
         usage="usage: phone-unlock [--check]",
-        usage_const="USAGE_UNLOCK",
-        module="phone_link.commands.device",
-        function="phone_unlock",
+        kind="exec",
+        exec_command="phone-unlock",
+        check_command="phone-state",
         root=True,
         supports_check=True,
     ),
@@ -431,12 +441,15 @@ SCRIPTS: tuple[Action, ...] = (
         "phone-reboot-unlock",
         "phone",
         "Reboot and unlock",
-        "Reboot the phone, wait for boot, then unlock it once.",
-        doc="reboot the phone, wait for boot, then unlock once (`--yes` skips the prompt)",
+        "Reboot through phone-tools, wait for boot, then unlock it once.",
+        doc=(
+            "reboot through `phone-tools`, wait for Android to finish booting, then "
+            "unlock once (`--yes` skips the prompt; `--json` is the toolkit's report)"
+        ),
         usage="usage: phone-reboot-unlock [--yes]",
-        usage_const="USAGE_REBOOT",
-        module="phone_link.commands.device",
-        function="phone_reboot_unlock",
+        kind="exec",
+        exec_command="phone-reboot",
+        exec_args=("--unlock",),
         root=True,
         supports_yes=True,
         destructive=True,
@@ -856,12 +869,20 @@ def gui_actions() -> list[Action]:
 
 
 def binary(action: Action) -> str:
-    """The script's path: PATH first, then the checkout next to this package."""
+    """The script's path: the sibling shim for an exec action, else PATH first.
+
+    An exec shim must be phone-link's own: only it turns `--check` into
+    `phone-state` and adds `phone-reboot --unlock`. The toolkit's same-named
+    command on PATH does neither. Everything else keeps PATH first, so an
+    installed or stubbed command can stand in.
+    """
+    root = Path(__file__).resolve().parents[3]
+    candidate = root / "bin" / action.id
+    if action.kind == "exec" and candidate.is_file():
+        return str(candidate)
     found = shutil.which(action.id)
     if found:
         return found
-    root = Path(__file__).resolve().parents[3]
-    candidate = root / "bin" / action.id
     return str(candidate) if candidate.is_file() else action.id
 
 
@@ -950,6 +971,14 @@ def _module_problems(action: Action) -> list[str]:
         if action.module or action.function:
             problems.append(f"{action.id}: a tool has no Python module")
         return problems
+    if action.kind == "exec":
+        if action.module or action.function:
+            problems.append(f"{action.id}: an exec shim has no Python module")
+        if not action.exec_command:
+            problems.append(f"{action.id}: no exec command")
+        if action.supports_check and not action.check_command:
+            problems.append(f"{action.id}: --check needs a check command")
+        return problems
     if not action.module or not action.function:
         problems.append(f"{action.id}: no module:function")
         return problems
@@ -995,7 +1024,7 @@ def validate(expected: tuple[str, ...] | list[str] = ()) -> list[str]:
     if duplicates:
         problems.append("duplicate ids: " + ", ".join(duplicates))
 
-    kinds = {"action", "doctor", "cli", "gui", "tool"}
+    kinds = {"action", "doctor", "exec", "cli", "gui", "tool"}
     group_ids = {group for group, _ in GROUPS}
     for script in SCRIPTS:
         if script.kind not in kinds:
@@ -1015,14 +1044,17 @@ def validate(expected: tuple[str, ...] | list[str] = ()) -> list[str]:
             if variant.check and not action.supports_check:
                 problems.append(f"{action.id}: variant {variant.label} needs --check")
 
-    # The four entry points that are not `phone_link.commands` functions stay
-    # explicit: the CLI, the panel, the release-only screenshot tool and the
-    # doctor package. A missing one is a silently uninstalled script.
+    # The entry points that are not `phone_link.commands` functions stay
+    # explicit: the CLI, the panel, the release-only screenshot tool, the
+    # doctor package and the two phone-tools shims. A missing one is a
+    # silently uninstalled script.
     for name, kind in (
         ("phone-doctor", "doctor"),
         ("phone-link", "cli"),
         ("phone-link-gui", "gui"),
         ("phone-link-gui-screenshots", "tool"),
+        ("phone-reboot-unlock", "exec"),
+        ("phone-unlock", "exec"),
     ):
         entry = SCRIPT_BY_ID.get(name)
         if entry is None:

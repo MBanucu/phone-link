@@ -1,5 +1,5 @@
-# Secret options: the SOCKS credentials.  The password itself never enters the
-# store; it stays in the root-only environment file named here.
+# Secret options: the SOCKS credentials and the phone PIN.  The values never
+# enter the store; they stay in the root-only environment file named here.
 { lib, ... }:
 {
   options.phoneLink = {
@@ -13,8 +13,9 @@
       type = lib.types.str;
       default = "/etc/nixos/phone-socks-secrets";
       description = ''
-        Environment file providing PHONE_SOCKS_PASS.  Keep it outside the Nix
-        store, readable by root only.
+        Environment file providing PHONE_SOCKS_PASS and PHONE_PIN (and
+        PHONE_AP_PASS with the declarative AP).  Keep it outside the Nix store,
+        readable by root only.
       '';
     };
   };

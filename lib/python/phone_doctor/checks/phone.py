@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import re
+import json
 
 from ..context import Context
 from ..model import Result, fail, ok, skip, warn
@@ -32,9 +32,20 @@ def _wifi_reconnect(ctx: Context) -> Result:
 
 
 def _keyguard(ctx: Context) -> str:
-    text = ctx.adb("shell", "dumpsys window policy")
-    match = re.search(r"^\s*showing=(true|false)\s*$", text, re.MULTILINE)
-    return match.group(1) if match else ""
+    """The shared phone-tools keyguard state, or "" when it cannot say.
+
+    `phone-state` is pinned with the package and reads the same dumps the old
+    local parser did, including the builds whose SystemUI omits the block.
+    """
+    if ctx.serial is None:
+        return ""
+    text = ctx.text(["phone-state", "--serial", ctx.serial])
+    try:
+        state = json.loads(text)
+    except ValueError:
+        return ""
+    value = state.get("keyguard")
+    return value if value in ("showing", "dismissed") else ""
 
 
 def check(ctx: Context) -> list[Result]:
@@ -57,10 +68,10 @@ def check(ctx: Context) -> list[Result]:
 
     results.append(_wifi_reconnect(ctx))
 
-    showing = _keyguard(ctx)
-    if showing == "false":
+    keyguard = _keyguard(ctx)
+    if keyguard == "dismissed":
         results.append(ok("phone_unlocked", "phone unlocked", "yes"))
-    elif showing == "true":
+    elif keyguard == "showing":
         results.append(
             warn("phone_unlocked", "phone unlocked", "no (run phone-unlock)")
         )

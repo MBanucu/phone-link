@@ -24,13 +24,19 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
   `python/phone_link_gui/` the GTK4 panel, and `python/phone_link/unit/` the
   decisions the systemd units run (tunnel toggle, AP rejoin, 2.4 GHz fallback,
   hairpin fail-open). `tests/live/phone_live/` is the Python live harness; its
-  two `.sh` files are launchers. Nothing under `lib/` is shell.
-- `bin/` — one shim per command. A shim only resolves `PYTHONPATH` and hands
-  over to `phone_link.commands`; the implementation is never here.
-- `pyproject.toml` — tooling only, no build: the ruff rule set (the default
-  `E4`/`E7`/`E9`/`F` plus the GI import exception) and mypy's paths and
-  `ignore_missing_imports`, read by the `python-lint` check. The packages are
-  imported through `PYTHONPATH`, never installed from a wheel.
+  two `.sh` files are launchers. Nothing under `lib/` is shell. The unlock,
+  reboot and keyguard mechanism is not here: it is the pinned `phone-tools`
+  package, called through `exec` shims.
+- `bin/` — one shim per command. A Python-action shim only resolves
+  `PYTHONPATH` and hands over to `phone_link.commands`; an `exec` shim hands
+  over to the `phone-tools` command (and maps `phone-unlock --check` to
+  `phone-state`). The implementation is never here.
+- `pyproject.toml` — tooling and the runtime dependency pin, no build: the ruff
+  rule set (the default `E4`/`E7`/`E9`/`F` plus the GI import exception),
+  mypy's paths and `ignore_missing_imports`, read by the `python-lint` check,
+  and `phone-tools==0.1.4`, the same release the flake packages for the Nix
+  closure. The packages are imported through `PYTHONPATH`, never installed from
+  a wheel.
 - `tests/` — `tests/python/phone_link_tests/` holds the ported suites and runs
   as the `python-tests` check; `tests/live/` is the Python live harness, whose
   launchers are the only shell left there and whose pure parts are tested by
@@ -47,7 +53,8 @@ flake.nix  →  modules/*.nix  →  lib/python/*  →  bin/*  →  tests/  →  
 | Change the tunnel | `modules/phone-link/config/tunnel.nix` (`phone-tun`, `phone-tun-toggle`) and `modules/phone-link/derived.nix` (generated config) | `nix build .#checks.x86_64-linux.module` and `python3 -m unittest tests.python.phone_link_tests.test_tun_toggle` |
 | Change the AP profile | `modules/phone-link/config/networkmanager.nix` (`networking.networkmanager.ensureProfiles`); the imperative path is `lib/python/phone_link/commands/ap.py` | `nix build .#checks.x86_64-linux.module` and `python3 -m unittest tests.python.phone_link_tests.test_ap_create` |
 | Change the hairpin or fail-open | `modules/phone-link/options/ap.nix` (`ap.uplink`, the `ap.*Rules` values) and `derived.nix` (the rulesets); `modules/phone-link-failopen.nix` + `lib/python/phone_link/unit/ap_failopen.py` for the watchdog | `nix build .#checks.x86_64-linux.module` and `python3 -m unittest tests.python.phone_link_tests.test_ap_failopen` |
-| Change or add a command | `lib/python/phone_link/commands/<group>.py`, then one `Action` in `actions.py` (its `module:function`, usage, docs row and flags); `registry_gen --write` writes the shim, `COMMANDS` entry and docs row. Full recipe in [commands](commands.md) | the module that covers it under `tests/python/phone_link_tests/`, plus `nix build .#checks.x86_64-linux.registry` |
+| Change or add a command | `lib/python/phone_link/commands/<group>.py`, then one `Action` in `actions.py` (its `module:function` or `exec` command, usage, docs row and flags); `registry_gen --write` writes the shim, `COMMANDS` entry and docs row. Full recipe in [commands](commands.md) | the module that covers it under `tests/python/phone_link_tests/`, plus `nix build .#checks.x86_64-linux.registry` |
+| Change unlock, reboot or the lock-state read | the pinned `phone-tools` package, then the `exec` entries for `phone-unlock`/`phone-reboot-unlock` in `actions.py`; this repo keeps only the shims and the `$PHONE_SECRETS` path | `test_unlock` and `test_reboot_unlock` under `tests/python/phone_link_tests/`, plus `nix build .#checks.x86_64-linux.python-tests` |
 | Change a module option | `modules/phone-link/options/<group>.nix` (or `options/ap.nix` for `ap.*` and its rulesets); document it in the [options table](options.md) | `nix build .#checks.x86_64-linux.module` |
 | Add or change a test | a module under `tests/python/phone_link_tests/`; `test_doctor.py` also needs its `CASES` row and assertion count | the module itself with `python3 -m unittest tests.python.phone_link_tests.test_<name>`; then `bash tests/check.sh fast` for the cheap set |
 | Change the GUI | `lib/python/phone_link_gui/app.py` (pages beside it); argv still comes from `lib/python/phone_link/actions.py` | `nix build .#checks.x86_64-linux.gui` and `.#checks.x86_64-linux.gui-registry` |

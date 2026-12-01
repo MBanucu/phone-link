@@ -106,9 +106,9 @@ and what it proves.
 | --- | --- | --- |
 | `test_usb_tether_default.py` | `svc usb setFunctions` is applied, retried and read back | `bin/phone-usb-tether-default` |
 | `test_tether_cycle.py` | an unhealthy tether is disabled, unlocked, restored and verified, or reported | `bin/phone-tether-cycle` |
-| `test_unlock.py` | a locked screen is woken, swiped and its PIN entered, with bounded polls | `bin/phone-unlock` |
+| `test_unlock.py` | the shim forwards the toolkit's statuses 0–5 and `--json`, maps `--check` to `phone-state`, and the real state query exits 3 on two TCP transports with no USB | `bin/phone-unlock`, the `phone-tools` `phone-state` |
 | `test_usb_tether_check.py` | host routes and the phone side agree that USB tethering works | `bin/phone-usb-tether-check` |
-| `test_reboot_unlock.py` | a phone that goes offline and comes back is unlocked after the reboot | `bin/phone-reboot-unlock` |
+| `test_reboot_unlock.py` | the shim adds `--unlock` and forwards the toolkit's statuses 0–5 and `--json` | `bin/phone-reboot-unlock` |
 
 ### AP and unit helpers
 

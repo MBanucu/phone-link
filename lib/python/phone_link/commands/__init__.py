@@ -43,8 +43,6 @@ COMMANDS = {
     "phone-wifi-forget": wifi.phone_wifi_forget,
     "phone-adb-wifi": adb.phone_adb_wifi,
     "adb-wifi-connect": adb.adb_wifi_connect,
-    "phone-unlock": device.phone_unlock,
-    "phone-reboot-unlock": device.phone_reboot_unlock,
     "phone-usb-tether-default": usb.phone_usb_tether_default,
     "phone-tether-cycle": device.phone_tether_cycle,
     "phone-fix-mobile-data": repair.phone_fix_mobile_data,

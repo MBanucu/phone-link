@@ -14,6 +14,30 @@
       eachSystem = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       version = "0.20.2";
 
+      # The shared unlock/reboot toolkit. The sdist URL is explicit because
+      # `fetchPypi` would build a hyphenated filename (`phone-tools-…`) while
+      # PyPI publishes `phone_tools-…`; the hash is the published sdist 0.1.4.
+      phoneTools =
+        pkgs:
+        pkgs.python3Packages.buildPythonApplication rec {
+          pname = "phone-tools";
+          version = "0.1.4";
+          pyproject = true;
+          src = pkgs.fetchurl {
+            url = "https://files.pythonhosted.org/packages/ad/f7/b75225fff23f1318fd6ba60c86642e16f83fcc7b3b98d602a3305ff28758/phone_tools-${version}.tar.gz";
+            hash = "sha256-uhaY/8werK78pMGIGfeQ49iKJyCsjPnx/a/sHUdkYco=";
+          };
+          build-system = [ pkgs.python3Packages.setuptools ];
+          doCheck = false;
+          meta = {
+            description = "Device-state helpers for an adb-attached Android phone";
+            homepage = "https://github.com/MBanucu/phone-link-tools";
+            license = lib.licenses.gpl3Plus;
+            platforms = systems;
+            mainProgram = "phone-unlock";
+          };
+        };
+
       # Every script in bin/ is packaged, except the entry points that are not
       # actions: the CLI, which is coreScripts, and the GUI's two, which its own
       # package installs. Generated from the directory, because the typed list
@@ -57,6 +81,7 @@
           gnused
           iproute2
           iw
+          (phoneTools pkgs)
           python3
           sing-box
           systemd
@@ -362,6 +387,7 @@
                   pkgs.gnused
                   pkgs.git
                   pkgs.python3
+                  (phoneTools pkgs)
                 ];
               }
               ''

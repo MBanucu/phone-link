@@ -54,6 +54,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `phone-unlock` and `phone-reboot-unlock` are thin shims over the published
+  `phone-tools` 0.1.4 package (#186). The duplicate PIN/keyguard mechanism in
+  `commands/device.py` is gone; `phone-unlock --check` is the toolkit's
+  `phone-state` query, so two TCP transports with no USB exit 3, and
+  `phone-doctor` reads the same state instead of parsing `dumpsys` itself.
+  `phone-reboot-unlock` adds `--unlock`, and both shims forward the toolkit's
+  exit statuses 0–5 and `--json`. The PIN still comes from `$PHONE_PIN` or the
+  `PHONE_PIN=` line in `$PHONE_SECRETS` (default
+  `/etc/nixos/phone-socks-secrets`); there is deliberately no `--pin`
+  argument. The flake builds the same pinned release for the package wrappers
+  and the `python-tests` check.
+
 - The laptop's live harness is Python (#144). `tests/live/hairpin-measure.sh`
   and `tests/live/doctor-fix-proxy.sh` keep their names and command lines but
   are launchers over `tests/live/phone_live/`: the parsers, the nft rule
@@ -1740,8 +1752,8 @@ heading.
 - `phone-unlock` woke the panel with a single `KEYCODE_WAKEUP` and then typed
   the PIN on faith, so a press that landed while the display was still powering
   on left the phone locked and every caller saw a stale screen. It now reads
-  the keyguard and screen state from one `dumpsys window policy` (retrying a
-  truncated dump), sends the wake key until the screen reports itself on, uses
+  the keyguard and screen state from one policy dump (retrying a truncated
+  dump), sends the wake key until the screen reports itself on, uses
   `wm dismiss-keyguard` for a swipe-only lock, and retries the PIN up to three
   times — so `--check` can also say `phone is asleep` instead of claiming the
   phone is unlocked.
