@@ -97,7 +97,6 @@ case "${args[0]:-}" in
       exit 0
     fi
     case "$cmd" in
-      "dumpsys window policy") printf '  showing=%s\n' "$(cat "$LOG/keyguard")" ;;
       "ip -4 -o addr show rndis0") cat "$LOG/rndis" ;;
       "ip -4 -o addr show"*)
         if [ -f "$LOG/ips" ]; then
@@ -273,9 +272,25 @@ case "$*" in
 esac
 """
 
+# phone-tools' state query, shared by the doctor and tether suites. The phone
+# they make up keeps its keyguard and screen in the same log files the adb
+# answer used before the local parser moved into the toolkit.
+PHONE_STATE = r"""
+keyguard=unknown
+case "$(cat "$LOG/keyguard" 2>/dev/null)" in
+  true*) keyguard=showing ;;
+  false*) keyguard=dismissed ;;
+esac
+screen=on
+[ "$(cat "$LOG/screen" 2>/dev/null)" = off ] && screen=off
+printf '{"serial":"%s","transport":"usb","screen":"%s","keyguard":"%s","bouncer":"hidden","lockout":"unknown","stay_on":"unknown","pin_source":null}\n' \
+  "${PHONE_SERIAL:-TESTPHONE}" "$screen" "$keyguard"
+"""
+
 # The sandbox's stubs: one call log each, one answer each.
 ANSWERS: dict[str, str] = {
     "adb": ADB,
+    "phone-state": PHONE_STATE,
     "avahi-browse": AVAHI,
     "ip": IP,
     "nmcli": NMCLI,

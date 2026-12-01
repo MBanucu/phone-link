@@ -7,6 +7,7 @@ tapped by their centre.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -35,21 +36,19 @@ BLOCKER_PATTERNS = (
 
 
 def unlock_bin() -> str | None:
-    """The phone-unlock script, from PATH or next to this package."""
+    """The phone-link phone-unlock shim (the toolkit lives behind it)."""
     path = actions.binary(actions.BY_ID["phone-unlock"])
     return path if os.access(path, os.X_OK) else None
 
 
 def keyguard(serial: str, *, timeout: float = 60) -> bool:
-    """True while the lock screen is showing."""
-    output = capture(
-        ["adb", "-s", serial, "shell", "dumpsys", "window", "policy"], timeout=timeout
-    )
-    for line in output.replace("\r", "").splitlines():
-        match = re.match(r" *showing=(true|false)$", line)
-        if match:
-            return match.group(1) == "true"
-    return False
+    """True while the lock screen is showing, from phone-tools' state query."""
+    output = capture(["phone-state", "--serial", serial], timeout=timeout)
+    try:
+        state = json.loads(output)
+    except ValueError:
+        return False
+    return state.get("keyguard") == "showing"
 
 
 def launch(serial: str) -> None:

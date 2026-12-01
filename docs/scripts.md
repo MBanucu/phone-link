@@ -39,8 +39,8 @@ The table is generated from `lib/python/phone_link/actions.py` by
 | `phone-adb-wifi` | enable adb over Wi-Fi on the phone: legacy `adb tcpip 5555` and Android 11+ wireless debugging on its random TLS port, then connect (`--legacy`, `--tls`, `--check`) |
 | `adb-wifi-connect` | connect adb to the phone over TCP |
 | `adb-wifi-connect --prepare` | once over USB: `adb tcpip 5555` (the tether blips) |
-| `phone-unlock` | unlock the lock screen with `PHONE_PIN` from the secrets file (`--check` only reports locked/unlocked) |
-| `phone-reboot-unlock` | reboot the phone, wait for boot, then unlock once (`--yes` skips the prompt) |
+| `phone-unlock` | run the shared `phone-tools` unlock: wake, clear the keyguard and enter `PHONE_PIN` from `$PHONE_SECRETS` (or the secrets file), never a `--pin` argument; `--check` prints the `phone-state` report and keeps its exit status, including 3 when no serial can be chosen |
+| `phone-reboot-unlock` | reboot through `phone-tools`, wait for Android to finish booting, then unlock once (`--yes` skips the prompt; `--json` is the toolkit's report) |
 | `phone-usb-tether-default` | make USB tethering the default USB action, keeping adb (`--check` reports only) |
 | `phone-tether-cycle` | switch USB to MTP so `net-check` runs with RNDIS off, then lock and unlock the phone to restore the tether, verify it and report (`--yes` skips the prompt; needs the PIN, so run with `sudo`) |
 | `phone-fix-mobile-data` | enable the phone's mobile data and wait for a default route (`--check` reports only) |

@@ -106,14 +106,14 @@ bash tests/check-timings.sh
 A suite that wants its own parts named writes `part,ms` rows to the file in
 `$PHONE_TEST_TIMINGS` and the check adds the suite's name to them.
 
-A suite that waits — for a lock screen to animate, for adbd to come back, for a
-network to come up — is waiting for a phone that a stub is not, and it used to
-do that in real seconds: `phone-unlock` spent 46 s of a 198 s check asleep in
-`time.sleep`, `phone-fix-internet` 49 s and `phone-adb-wifi` 22 s. Those waits
-are now `PHONE_UNLOCK_POLL`, `PHONE_FIX_SETTLE` and `PHONE_ADB_POLL` (defaults
-unchanged, so a real phone waits exactly as before) and the three suites set
-them to 0, which is 86 s for the whole check instead of 198 s with the same
-checks passing. `PHONE_PROXY_WAIT` and `PHONE_PROXY_SETTLE` are the same idea
+A suite that waits — for adbd to come back, for a network to come up — is
+waiting for a phone that a stub is not, and it used to do that in real seconds:
+`phone-fix-internet` spent 49 s of a 198 s check asleep in `time.sleep` and
+`phone-adb-wifi` 22 s. Those waits are now `PHONE_FIX_SETTLE` and
+`PHONE_ADB_POLL` (defaults unchanged, so a real phone waits exactly as before)
+and those suites set them to 0. The unlock loop left this checkout with the
+mechanism: `phone-tools` sleeps on the device, so there is no host-side unlock
+poll left to set. `PHONE_PROXY_WAIT` and `PHONE_PROXY_SETTLE` are the same idea
 for `phone-proxy-switch`: how long the app gets to put a listener on a port,
 and the old one to go away.
 

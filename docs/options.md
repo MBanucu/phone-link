@@ -31,7 +31,7 @@ they disagree. The fail-open options are declared in
 | `phoneLink.proxyHosts` | `[]` | additional addresses tried in order after `proxyHost`, e.g. the USB tether; when none answers, default-route gateways and point-to-point peers are probed last |
 | `phoneLink.proxyPort` | `1080` | default SOCKS port; the port in use is `/run/phone-link/proxy-port` |
 | `phoneLink.proxyUser` | `proxy` | SOCKS username |
-| `phoneLink.secretsFile` | `/etc/nixos/phone-socks-secrets` | file with `PHONE_SOCKS_PASS=…` (and `PHONE_AP_PASS=…` with `ap.enable`) |
+| `phoneLink.secretsFile` | `/etc/nixos/phone-socks-secrets` | file with `PHONE_SOCKS_PASS=…` (and `PHONE_PIN=…` for `phone-unlock`, `PHONE_AP_PASS=…` with `ap.enable`) |
 | `phoneLink.interfaceName` | `phone-tun` | TUN device name |
 | `phoneLink.tunAddress` | `172.19.0.1/30` | TUN address |
 | `phoneLink.logLevel` | `warn` | sing-box log level |

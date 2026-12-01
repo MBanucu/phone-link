@@ -4,9 +4,9 @@
 function under `lib/python/phone_link/commands/`; `phone-doctor` is the one
 exception, with its own package under `lib/python/phone_doctor/`. The table in
 [`actions.py`](../lib/python/phone_link/actions.py) is the **single metadata
-source** for the command surface: id, group, `module:function`, short summary,
-usage line, escalation (`root`), GUI visibility, variants and the
-`docs/scripts.md` description.
+source** for the command surface: id, group, `module:function` or the `exec`
+command, short summary, usage line, escalation (`root`), GUI visibility,
+variants and the `docs/scripts.md` description.
 
 ## Where shell stops
 
@@ -30,31 +30,37 @@ equivalent is `build.sh`.
 The flake's `registry` and `gui-registry` checks run it in `--check` mode and
 fail when any view disagrees, so a shim or a docs row is never hand-edited.
 
-The four entry points in `bin/` that are not `phone_link.commands` functions
-are listed explicitly in the table: the shared CLI (`phone-link`), the GUI's
-two entry points (`phone-link-gui`, `phone-link-gui-screenshots`) and the
-doctor (`phone-doctor`, which is an action but lives in `phone_doctor`).
+The entry points in `bin/` that are not `phone_link.commands` functions are
+listed explicitly in the table: the shared CLI (`phone-link`), the GUI's two
+entry points (`phone-link-gui`, `phone-link-gui-screenshots`), the doctor
+(`phone-doctor`, which is an action but lives in `phone_doctor`), and the two
+`exec` shims over the shared `phone-tools` package (`phone-unlock`,
+`phone-reboot-unlock`).
 
 ## What runs when you type a command
 
-1. `bin/<name>` — a generated shim. It finds `../lib/python` (checkout) or
-   `../share/phone-link/lib/python` (store install), sets
+1. `bin/<name>` — a generated shim. A Python action finds `../lib/python`
+   (checkout) or `../share/phone-link/lib/python` (store install), sets
    `PYTHONDONTWRITEBYTECODE=1`, exports `PHONE_LINK_SHIM`, and executes
-   `python3 -m phone_link.commands <name> "$@"`. Do not edit it: change the
-   table and regenerate.
+   `python3 -m phone_link.commands <name> "$@"`. An `exec` shim hands over to
+   the pinned toolkit command instead: `phone-unlock` turns `--check` into
+   `phone-state` and otherwise runs `phone-unlock`; `phone-reboot-unlock` runs
+   `phone-reboot --unlock`. Do not edit either: change the table and
+   regenerate.
 2. `lib/python/phone_link/commands/__init__.py` — the generated `COMMANDS` map
    from script name to function. The name is the contract; the registry, the
    Nix wrappers, the tests and the GUI all address scripts, not modules.
 3. `lib/python/phone_link/commands/<area>.py` — the function and its `USAGE_*`
    text, grouped by area: `status`, `adb`, `wifi`, `usb`, `ap`, `tunnel`,
    `repair`, `install`, `proxy`, `device`, `maintenance`, `doctor_fix`; the
-   helpers those modules share live in `common.py`.
+   helpers those modules share live in `common.py`. `device` keeps the tether
+   cycle; the unlock and reboot mechanism lives in `phone-tools`.
 4. `lib/python/phone_link/actions.py` — the source of everything above: the
    `Action` carries id, group, title, summary, docs description, usage,
-   `module:function`, `root`, `supports_check`, `supports_yes`, `destructive`,
-   `long_running`, `confirm` and `variants`. `phone-link run` and the GUI both
-   read it, so a command missing here is missing from the panel even when its
-   script works.
+   `module:function` or `exec_command`, `root`, `supports_check`,
+   `supports_yes`, `destructive`, `long_running`, `confirm` and `variants`.
+   `phone-link run` and the GUI both read it, so a command missing here is
+   missing from the panel even when its script works.
 
 `phone-doctor` is the exception: the generated `bin/phone-doctor` hands over to
 `python3 -m phone_doctor`, and the checker is one module per symptom group under
@@ -64,9 +70,9 @@ every other script.
 `phone_link.settings` reads `PHONE_*`, then the module's non-secret
 `/etc/phone-link/env`, then the built-in default — the same env-first precedence
 the live harness uses through `phone_link.config`. The root-only secrets
-(`PHONE_PIN`, `PHONE_AP_PASS`) are read separately by `phone_link.phone`. A new
-command uses these helpers, and `phone_link.shell`, rather than inventing
-another lookup.
+(`PHONE_SOCKS_PASS`, `PHONE_AP_PASS`) are read separately by `phone_link.phone`;
+`PHONE_PIN` belongs to the shimmed `phone-tools` commands. A new command uses
+these helpers, and `phone_link.shell`, rather than inventing another lookup.
 
 ## The `PHONE_LINK_SHIM` escalation contract
 
@@ -85,7 +91,13 @@ installed copy runs silently and the change you are testing is not the change
 that ran. The registry lookup is only a fallback for a direct
 `python3 -m phone_link` run.
 
-Consequences for a shim:
+An `exec` shim does not export `PHONE_LINK_SHIM`: it has no Python body that
+calls `as_root`, and the toolkit reads `PHONE_PIN`/`PHONE_SECRETS` itself. The
+CLI and GUI still escalate the action before invoking the shim through
+`actions.plan`, and `actions.binary` picks the phone-link shim rather than the
+toolkit's same-named command so `--check` and `--unlock` survive.
+
+Consequences for a Python shim:
 
 - keep the `export PHONE_LINK_SHIM="$shim"` line; do not rename it;
 - keep it logic-free — resolve the package, hand over, nothing else;
@@ -102,6 +114,7 @@ PYTHONPATH=lib/python python3 -m phone_link.registry_gen --write
 | The change is… | Home | Real example |
 |---|---|---|
 | adb, `dumpsys`, JSON, argparse; a laptop-side read or state change | Python action in `lib/python/phone_link/commands/<area>.py` | `phone-net-status` in `commands/status.py` |
+| the shared unlock/reboot/state mechanism | the published `phone-tools` package, behind an `exec` shim | `phone-unlock`, `phone-reboot-unlock`, and the lock state `phone-doctor` reads |
 | a long-running loop a systemd unit runs and a test stubs | Python, with a shell `ExecStart` hook that `exec`s it | `phone-tun-toggle` in `lib/python/phone_link/unit/tun_toggle.py` and the fail-open watchdog in `lib/python/phone_link/unit/ap_failopen.py`, started by units in `modules/phone-link/` and `modules/phone-link-failopen.nix` |
 | an option, unit, generated config, firewall rule or watchdog | `modules/*.nix` | `phoneLink.ap.uplink` in `modules/phone-link/options/ap.nix` |
 | presentation only, over the same actions | `lib/python/phone_link_gui/` | the Proxy port page in `lib/python/phone_link_gui/port_page.py`; it runs `phone-proxy-switch`, it does not implement it |
@@ -151,6 +164,13 @@ the change**; the shim, `COMMANDS` entry and docs row are generated.
    `bin/`, and the registry check reads the table. Change `flake.nix` only if
    the command needs a new runtime tool in `runtimeDeps` (and then the
    `format` check matters).
+
+A command whose body is an installed CLI (as `phone-unlock` and
+`phone-reboot-unlock` are over `phone-tools`) uses `kind="exec"` instead of a
+`module:function`: set `exec_command`, any `exec_args` the old command implied,
+and `check_command` when `--check` is a different query (`phone-state`). No
+Python body is added; the toolkit is pinned in `pyproject.toml` and
+`flake.nix`.
 
 Validate:
 

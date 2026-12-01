@@ -92,6 +92,14 @@ phone-doctor       # every required condition; exits non-zero if one is unmet
 sudo phone-ap-up   # activate the AP profile
 ```
 
+Unlock and reboot come from the shared
+[`phone-tools`](https://github.com/MBanucu/phone-link-tools) package, pinned by
+this flake: `phone-unlock` reads `$PHONE_PIN` or the `PHONE_PIN=` line in
+`$PHONE_SECRETS` (default `/etc/nixos/phone-socks-secrets`) and deliberately
+has no `--pin` argument. The same package backs `phone-reboot-unlock` and the
+lock state `phone-doctor` reports; `phone-unlock --check` is its `phone-state`
+query.
+
 From a checkout, `nix run` runs `phone-net-status`, `nix build` writes the
 scripts to `./result/bin/`, and `nix develop` is a shell with the scripts and
 their tools. `nix run .#gui` opens the panel; its Status page reads

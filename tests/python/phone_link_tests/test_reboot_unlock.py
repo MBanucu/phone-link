@@ -1,182 +1,69 @@
-"""phone-reboot-unlock, case for case with phone-reboot-unlock.test.sh.
+"""phone-reboot-unlock: the phone-tools shim, not a second reboot runbook.
 
-The shell suite this replaced (removed in #143) proved that ``--yes`` reboots,
-waits for the new device and for Android to finish booting, and then unlocks;
-that a slow boot is waited out rather than checked once; that a missing
-confirmation reboots nothing; and that a phone which never finishes booting
-times out with an explanation.  ``CASES`` names each numbered section and its
-assertion count.
+The old suite drove the reboot loop that lived in `commands/device.py`. The
+toolkit owns that loop now; this suite proves `bin/phone-reboot-unlock` adds
+`--unlock`, forwards the caller's flags and keeps every exit status the toolkit
+documents (0 success, 1 still locked, 2 no confirmation, 3 adb/selection,
+4 lockout, 5 no usable PIN).
 """
 
 from __future__ import annotations
 
+import json
 import unittest
-from dataclasses import dataclass
 
-from . import fixtures
 from .harness import Case, Run
 
-ADB = r"""
-args=("$@")
-if [ "${args[0]:-}" = "-s" ]; then args=("${args[@]:2}"); fi
-case "${args[0]:-}" in
-  devices) cat "$LOG/devices" ;;
-  reboot)
-    printf 'reboot\n' >>"$LOG/actions"
-    printf 'new-boot-id\n' >"$LOG/boot_id"
-    : >"$LOG/online"
-    if [ ! -f "$LOG/no_boot" ]; then
-      ( sleep "$(cat "$LOG/boot_delay" 2>/dev/null || echo 1)"; : >"$LOG/booted" ) &
-    fi
-    ;;
-  get-state)
-    if [ -f "$LOG/online" ]; then
-      printf 'device\n'
-    else
-      printf 'unknown\n'
-      exit 1
-    fi
-    ;;
-  shell)
-    args=("${args[@]:1}")
-    case "${args[0]:-}" in
-      getprop)
-        if [ "${args[1]:-}" = sys.boot_completed ] && [ -f "$LOG/booted" ]; then
-          printf '1\n'
-        else
-          printf '0\n'
-        fi
-        ;;
-      cat) cat "$LOG/boot_id" ;;
-    esac
-    ;;
-esac
+EXIT_CODES = (0, 1, 2, 3, 4, 5)
+
+REBOOT = r"""
+code=$(cat "$LOG/tool_exit" 2>/dev/null || printf 0)
+if [ "$code" = 0 ]; then
+  printf '%s\n' \
+    '{"serial":"XPLO2EEA0001541","transport":"usb","boot_completed":true,"pm_ready":true,"screen":"on","keyguard":"dismissed","stay_on":"unknown","pin_source":"environment"}'
+fi
+exit "$code"
 """
-
-UNLOCK = r"""
-printf 'unlock\n' >>"$LOG/actions"
-"""
-
-
-@dataclass(frozen=True)
-class ShellCase:
-    """One numbered section of the shell suite and its Python replacement."""
-
-    section: str
-    test: str
-    assertions: int
-
-
-CASES: tuple[ShellCase, ...] = (
-    ShellCase("1", "test_case_01_reboot_unlock", 5),
-    ShellCase("2", "test_case_02_slow_boot", 2),
-    ShellCase("3", "test_case_03_no_confirmation", 3),
-    ShellCase("4", "test_case_04_boot_timeout", 2),
-    ShellCase("5", "test_case_05_no_phone", 2),
-    ShellCase("6", "test_case_06_help", 1),
-)
-
-SHELL_ASSERTIONS = 15
 
 
 class RebootUnlockCase(Case):
-    """The reboot-unlock sandbox: adb whose boot completes and phone-unlock."""
+    """The shim with a fake phone-reboot: only its argv and status reach us."""
 
-    ASSERTIONS = {case.test: case.assertions for case in CASES}
+    ASSERTIONS = {
+        "test_forwards_exit_codes": 6,
+        "test_adds_unlock_and_json": 3,
+    }
 
     def setUp(self) -> None:
         super().setUp()
-        fixtures.install_answers(self.sandbox, "adb")
-        self.sandbox.answer("adb", ADB)
-        self.sandbox.stub("phone-unlock")
-        self.sandbox.answer("phone-unlock", UNLOCK)
-        self.sandbox.env.update({"PHONE_ADB_MDNS": "0", "PHONE_REBOOT_POLL": "1"})
+        self.sandbox.stub("phone-reboot")
+        self.sandbox.answer("phone-reboot", REBOOT)
 
-    def run_command(
-        self, *args: str, timeout: str = "3", new_session: bool = False
-    ) -> Run:
+    def run_command(self, *args: str) -> Run:
         return self.sandbox.run_command(
-            "phone-reboot-unlock",
-            *args,
-            env={"PHONE_REBOOT_TIMEOUT": timeout},
-            new_session=new_session,
+            "phone-reboot-unlock", *args, env={"ANDROID_SERIAL": ""}
         )
 
-    def fresh_state(self) -> None:
-        self.sandbox.write_log(
-            "devices", "List of devices attached\nXPLO2EEA0001541\tdevice\n"
-        )
-        self.sandbox.write_log("boot_id", "old-boot-id\n")
-        for name in ("actions", "online", "booted", "no_boot", "boot_delay"):
-            self.sandbox.remove_log(name)
+    def test_forwards_exit_codes(self) -> None:
+        for code in EXIT_CODES:
+            self.sandbox.write_log("tool_exit", f"{code}\n")
+            run = self.run_command()
+            self.assert_exit(run, code, f"exit status {code} is forwarded")
 
-    # -- 1 -------------------------------------------------------------
-    def test_case_01_reboot_unlock(self) -> None:
-        self.fresh_state()
-        run = self.run_command("--yes")
-        actions = self.sandbox.read_log("actions")
-        self.assert_exit(run, 0, "reboot exits 0")
-        self.assert_text_contains(actions, "reboot", "phone rebooted")
-        self.assert_text_contains(actions, "unlock", "phone unlocked")
-        self.assert_contains(run, "rebooting XPLO2EEA0001541", "reports the reboot")
-        self.assert_contains(run, "phone rebooted and unlocked", "reports completion")
-
-    # -- 2 -------------------------------------------------------------
-    def test_case_02_slow_boot(self) -> None:
-        self.fresh_state()
-        self.sandbox.write_log("boot_delay", "2\n")
-        run = self.run_command("--yes", timeout="10")
-        self.assert_exit(run, 0, "waits for a slow boot")
-        self.assert_text_contains(
-            self.sandbox.read_log("actions"), "unlock", "slow boot still unlocks"
-        )
-
-    # -- 3 -------------------------------------------------------------
-    def test_case_03_no_confirmation(self) -> None:
-        self.fresh_state()
-        run = self.run_command(new_session=True)
-        self.assert_exit(run, 1, "no confirmation exits 1")
+    def test_adds_unlock_and_json(self) -> None:
+        self.sandbox.write_log("tool_exit", "0\n")
+        run = self.run_command("--yes", "--json")
+        self.assert_exit(run, 0, "a confirmed JSON reboot exits 0")
         self.assert_equal(
-            self.sandbox.read_log("actions"), "", "no confirmation reboots nothing"
+            json.loads(run.stdout)["boot_completed"],
+            True,
+            "the toolkit's JSON reaches the caller",
         )
-        self.assert_contains(run, "aborted", "abort is explained")
-
-    # -- 4 -------------------------------------------------------------
-    def test_case_04_boot_timeout(self) -> None:
-        self.fresh_state()
-        self.sandbox.touch_log("no_boot")
-        run = self.run_command("--yes", timeout="2")
-        self.assert_exit(run, 1, "boot timeout exits 1")
-        self.assert_contains(run, "did not finish booting", "timeout is explained")
-
-    # -- 5 -------------------------------------------------------------
-    def test_case_05_no_phone(self) -> None:
-        self.sandbox.write_log("devices", "List of devices attached\n")
-        run = self.run_command("--yes")
-        self.assert_exit(run, 1, "no phone exits 1")
-        self.assert_contains(run, "no phone attached", "no phone message")
-
-    # -- 6 -------------------------------------------------------------
-    def test_case_06_help(self) -> None:
-        run = self.run_command("--help")
-        self.assert_exit(run, 0, "--help exits 0")
-
-    # -- parity --------------------------------------------------------
-    def test_case_inventory(self) -> None:
-        """Every ported section has one Python test and its assertions."""
-        names = {
-            name
-            for name in dir(type(self))
-            if name.startswith("test_case_") and name != "test_case_inventory"
-        }
-        self.assertEqual(
-            {case.test for case in CASES},
-            names,
-            "CASES and the test methods disagree",
+        self.assert_log_line(
+            self.sandbox.read_log("phone-reboot.log"),
+            "--unlock --yes --json",
+            "the shim adds --unlock and forwards the caller's flags in order",
         )
-        self.assertEqual(len(CASES), 6)
-        self.assertEqual(len({case.section for case in CASES}), 6)
-        self.assertEqual(sum(case.assertions for case in CASES), SHELL_ASSERTIONS)
 
 
 if __name__ == "__main__":

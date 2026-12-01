@@ -1,17 +1,6 @@
 #!/usr/bin/env bash
-# phone-reboot-unlock lives in ../lib/python/phone_link/commands (one function per
-# script). This wrapper only resolves the package next to the checkout or the
-# store install, then hands over to it.
+# phone-reboot-unlock is the shared phone-tools command. This wrapper keeps the
+# phone-link name and adds only the flags the old command implied.
 set -eu
 
-here=$(dirname -- "$(readlink -f -- "$0")")
-for candidate in "$here/../lib/python" "$here/../share/phone-link/lib/python"; do
-  if [ -d "$candidate/phone_link" ]; then
-    export PYTHONPATH="$candidate${PYTHONPATH:+:$PYTHONPATH}"
-    break
-  fi
-done
-export PYTHONDONTWRITEBYTECODE=1
-shim="$here/${0##*/}"
-export PHONE_LINK_SHIM="$shim"
-exec python3 -m phone_link.commands phone-reboot-unlock "$@"
+exec phone-reboot --unlock "$@"

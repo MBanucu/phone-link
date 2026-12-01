@@ -1,30 +1,18 @@
-"""Unlock, reboot and USB-tether cycle: the screen-driven phone commands.
+"""USB-tether cycle: the one screen-driven command left in this checkout.
 
-These read PHONE_PIN from the environment or the root-only secrets file, so
-they escalate on their own when started unprivileged.
+Unlock and reboot are the shared `phone-tools` commands now, called through
+their `bin/` shims; this module keeps only the tether cycle, which locks and
+unlocks through that shim to make Android apply the screen-unlocked functions.
 """
 
 from __future__ import annotations
 
 import os
-import re
 import sys
 import time
 
-from .. import phone, settings, ui
-from ..shell import capture, die, log, must, run, status
-
-USAGE_UNLOCK = """usage: phone-unlock [--check]
-
-Unlocks the phone with PHONE_PIN (environment) or PHONE_PIN from the secrets
-file. --check only reports whether the keyguard is showing.
-"""
-
-USAGE_REBOOT = """usage: phone-reboot-unlock [--yes]
-
-Reboots the phone, waits for Android to finish booting and then runs
-phone-unlock once. --yes skips the confirmation prompt.
-"""
+from .. import phone, ui
+from ..shell import capture, die, log, run, status
 
 USAGE_CYCLE = """usage: phone-tether-cycle [--yes]
 
@@ -33,15 +21,6 @@ locks and unlocks the phone to apply the screen-unlocked rndis,adb functions
 again and verifies the tether with phone-usb-tether-check. --yes skips the
 prompt.
 """
-
-
-def _only_help(args: list[str], usage: str) -> None:
-    for value in args:
-        if value in ("-h", "--help"):
-            print(usage, end="", file=sys.stderr)
-            raise SystemExit(0)
-        print(usage, end="", file=sys.stderr)
-        die(f"unknown argument: {value}")
 
 
 def _confirm_tty(prompt: str) -> bool:
@@ -57,232 +36,6 @@ def _confirm_tty(prompt: str) -> bool:
 
 def _phone_shell(serial: str, *command: str) -> str:
     return capture(["adb", "-s", serial, "shell", *command]).replace("\r", "")
-
-
-def _pin() -> str:
-    pin = os.environ.get("PHONE_PIN", "")
-    if not pin:
-        if not os.access(settings.PHONE_SECRETS, os.R_OK):
-            die(
-                f"PHONE_PIN is unset and {settings.PHONE_SECRETS} is not readable "
-                "(export PHONE_PIN or run with sudo)"
-            )
-        pin = phone.read_secrets().get("PHONE_PIN", "")
-    if not pin:
-        die(
-            f"PHONE_PIN is empty (set it in {settings.PHONE_SECRETS} or the "
-            "environment)"
-        )
-    if not pin.isdigit():
-        die("PHONE_PIN must be digits only")
-    return pin
-
-
-def _lock_screen(serial: str) -> tuple[bool | None, bool]:
-    """(locked, awake) from one `dumpsys window policy`.
-
-    Both answers come from the same block, so a wake-and-check loop costs one
-    round trip per look. `locked` is None when the build does not say, which
-    callers treat as "cannot tell" rather than "unlocked". A build that omits
-    the screen fields counts as awake: the PIN is then still tried, which is
-    better than refusing to unlock over a missing line.
-    """
-    fields: dict[str, str] = {}
-    # The dump can come back empty or cut short (a busy phone closes the pipe),
-    # and a missing `showing` line is worth another read rather than an error.
-    for attempt in range(3):
-        for line in (
-            capture(["adb", "-s", serial, "shell", "dumpsys", "window", "policy"])
-            .replace("\r", "")
-            .splitlines()
-        ):
-            match = re.match(r" *(showing|screenState|interactiveState)=(\S+)$", line)
-            if match:
-                fields[match.group(1)] = match.group(2)
-        if "showing" in fields:
-            break
-        if attempt < 2:
-            time.sleep(0.3)
-    locked = {"true": True, "false": False}.get(fields.get("showing", ""))
-    awake = fields.get("screenState") != "SCREEN_STATE_OFF"
-    return locked, awake
-
-
-def _wake(serial: str, timeout: float = 4.0) -> bool:
-    """Wake the panel and confirm it came up.
-
-    A single KEYCODE_WAKEUP is what made this flaky: the press can land while
-    the display is still powering on, leaving the screen off and the keyguard
-    untouched. Send it again until the screen reports itself on.
-    """
-    deadline = time.monotonic() + timeout
-    while True:
-        must(["adb", "-s", serial, "shell", "input", "keyevent", "KEYCODE_WAKEUP"])
-        _, awake = _lock_screen(serial)
-        if awake:
-            return True
-        if time.monotonic() >= deadline:
-            return False
-        time.sleep(0.5)
-
-
-def _swipe_up(serial: str) -> None:
-    """Drag the lock screen up, using the panel size the phone reports."""
-    size = _phone_shell(serial, "wm", "size")
-    match = re.search(r"^Physical size: (\d+)x(\d+)", size, re.MULTILINE)
-    if match:
-        width, height = int(match.group(1)), int(match.group(2))
-    else:
-        width, height = 1440, 3200
-    x = width // 2
-    must(
-        [
-            "adb",
-            "-s",
-            serial,
-            "shell",
-            "input",
-            "swipe",
-            str(x),
-            str(height * 78 // 100),
-            str(x),
-            str(height * 22 // 100),
-            "250",
-        ]
-    )
-
-
-def phone_unlock(args: list[str]) -> int:
-    """Unlock the phone's lock screen."""
-    _only_help([value for value in args if value != "--check"], USAGE_UNLOCK)
-    check_only = "--check" in args
-
-    serial = phone.phone_serial()
-    if not serial:
-        die("no phone attached (see adb devices)")
-
-    locked, awake = _lock_screen(serial)
-    if locked is None:
-        die(
-            "cannot read the keyguard state over adb (is the device still "
-            "listed by `adb devices`?)"
-        )
-    if not locked and awake:
-        log("phone is already unlocked")
-        return 0
-    if check_only:
-        log("phone is locked" if locked else "phone is asleep")
-        return 1
-
-    pin = _pin()
-
-    log("phone is locked; waking it and entering the PIN")
-    # Three passes instead of one: a swipe that lands during the keyguard
-    # animation, or a digit the bouncer drops while it is still sliding in,
-    # costs one attempt rather than the whole command.
-    for _ in range(3):
-        if not _wake(serial):
-            die("the screen did not wake up (screenState stayed off)")
-        # Unlocks a swipe-only keyguard outright and brings up the PIN bouncer
-        # on a secure one, so the swipe below is not always needed.
-        run(["adb", "-s", serial, "shell", "wm", "dismiss-keyguard"])
-        locked, awake = _lock_screen(serial)
-        if not locked and awake:
-            log("unlocked")
-            return 0
-
-        _swipe_up(serial)
-        time.sleep(settings.PHONE_UNLOCK_POLL)
-        must(["adb", "-s", serial, "shell", "input", "text", pin])
-        must(["adb", "-s", serial, "shell", "input", "keyevent", "KEYCODE_ENTER"])
-
-        for _ in range(5):
-            time.sleep(settings.PHONE_UNLOCK_POLL)
-            locked, awake = _lock_screen(serial)
-            if not locked and awake:
-                log("unlocked")
-                return 0
-        # Leave the bouncer's error state before typing the PIN again.
-        run(["adb", "-s", serial, "shell", "input", "keyevent", "KEYCODE_BACK"])
-        time.sleep(settings.PHONE_UNLOCK_POLL / 2)
-
-    die(
-        "still locked after entering the PIN 3 times (wrong PIN, or the lock "
-        "screen keeps coming back)"
-    )
-    return 1
-
-
-def phone_reboot_unlock(args: list[str]) -> int:
-    """Reboot the phone and unlock it once."""
-    assume_yes = False
-    for value in args:
-        if value == "--yes":
-            assume_yes = True
-        elif value in ("-h", "--help"):
-            print(USAGE_REBOOT, end="", file=sys.stderr)
-            return 0
-        else:
-            print(USAGE_REBOOT, end="", file=sys.stderr)
-            die(f"unknown argument: {value}")
-
-    serial = phone.phone_serial()
-    if not serial:
-        die("no phone attached (see adb devices)")
-    unlock = ui.unlock_bin()
-    if not unlock:
-        die("phone-unlock not found next to this script or in PATH")
-
-    if not assume_yes and not _confirm_tty(f"Reboot {serial} now? [y/N] "):
-        die("aborted")
-
-    poll = float(os.environ.get("PHONE_REBOOT_POLL") or "2")
-    limit = float(os.environ.get("PHONE_REBOOT_TIMEOUT") or "240")
-
-    # The old session still reports device and boot_completed for a moment
-    # after `adb reboot`, so the new boot id is what proves the phone actually
-    # restarted.
-    boot_id = (
-        _phone_shell(serial, "cat", "/proc/sys/kernel/random/boot_id") or "unknown"
-    )
-
-    log(f"rebooting {serial}")
-    must(["adb", "-s", serial, "reboot"])
-
-    log("waiting for the phone to come back")
-    waited = 0.0
-    while True:
-        current = _phone_shell(serial, "cat", "/proc/sys/kernel/random/boot_id")
-        if (
-            capture(["adb", "-s", serial, "get-state"]) == "device"
-            and current != boot_id
-        ):
-            break
-        time.sleep(poll)
-        waited += poll
-        if waited >= limit:
-            die(f"the phone did not come back within {limit:.0f}s")
-
-    log("waiting for Android to finish booting")
-    while True:
-        if _phone_shell(serial, "getprop", "sys.boot_completed") == "1":
-            break
-        time.sleep(poll)
-        waited += poll
-        if waited >= limit:
-            die(f"Android did not finish booting within {limit:.0f}s")
-
-    # phone-unlock can run before the keyguard is drawn, so give it a few
-    # tries.
-    tries = 0
-    while run([unlock]) != 0:
-        tries += 1
-        if tries >= 3:
-            die("the phone booted but could not be unlocked")
-        time.sleep(poll)
-
-    log("phone rebooted and unlocked")
-    return 0
 
 
 def _tool(name: str) -> str:

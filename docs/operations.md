@@ -403,8 +403,12 @@ installed by other means only logs that it cannot help, and
 ## One-time setup
 
 The AP profile needs the Wi-Fi PSK, so it is built from the same root-only
-secrets file as the PIN and never enters the Nix store. With the module, set
-`phoneLink.ap.enable = true` and keep `PHONE_AP_PASS` in that file:
+secrets file as the PIN and never enters the Nix store. `phone-unlock` and
+`phone-reboot-unlock` are the shared `phone-tools` commands now: they read the
+`PHONE_PIN=` line in `$PHONE_SECRETS` (the default is the same
+`/etc/nixos/phone-socks-secrets`), or `$PHONE_PIN` when it is exported, and
+they reject a PIN on the command line — there is no `--pin`. With the module,
+set `phoneLink.ap.enable = true` and keep `PHONE_AP_PASS` in that file:
 
 ```sh
 install -m600 /dev/null /etc/nixos/phone-socks-secrets
@@ -524,8 +528,9 @@ secrets), mode 0600, and holds every proxy's password in clear text. The export
 refuses a path inside a git work tree unless that repository ignores it: add
 `phone-link-proxies.json` to `/etc/nixos/.gitignore`, or set
 `PHONE_PROXY_BACKUP`/`--out` to a path outside the repository. Both
-actions need the screen on and the phone unlocked; the laptop never prints a
-password.
+actions need the screen on and the phone unlocked; use `phone-unlock` (the
+shared `phone-tools` command) with the PIN in `$PHONE_SECRETS`, and note that
+the shim takes no `--pin`. The laptop never prints a password.
 For a phone that still runs the vendored F-Droid app, that app is on F-Droid and
 the script can use it as an update channel:
 

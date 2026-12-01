@@ -57,6 +57,34 @@ COMMANDS_MAIN = """def main(argv: list[str] | None = None) -> int:
 
 def shim_text(script: actions.Action) -> str:
     """The exact wrapper for one entry point."""
+    if script.kind == "exec":
+        command = " ".join((script.exec_command, *script.exec_args))
+        if script.supports_check:
+            return f"""#!/usr/bin/env bash
+# {script.id} is the shared phone-tools command. This wrapper keeps the
+# phone-link name; --check asks the toolkit's state query instead.
+set -eu
+
+args=()
+check=0
+for arg in "$@"; do
+  case "$arg" in
+    --check) check=1 ;;
+    *) args+=("$arg") ;;
+  esac
+done
+if [ "$check" = 1 ]; then
+  exec {script.check_command} "${{args[@]}}"
+fi
+exec {command} "${{args[@]}}"
+"""
+        return f"""#!/usr/bin/env bash
+# {script.id} is the shared phone-tools command. This wrapper keeps the
+# phone-link name and adds only the flags the old command implied.
+set -eu
+
+exec {command} "$@"
+"""
     if script.kind == "action":
         return f"""#!/usr/bin/env bash
 # {script.id} lives in ../lib/python/phone_link/commands (one function per
