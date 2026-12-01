@@ -58,13 +58,38 @@ COMMANDS_MAIN = """def main(argv: list[str] | None = None) -> int:
 def shim_text(script: actions.Action) -> str:
     """The exact wrapper for one entry point."""
     if script.kind == "exec":
-        command = " ".join((script.exec_command, *script.exec_args))
+        extra = " ".join(script.exec_args)
+        launch = f'exec "$tool" {extra} "$@"' if extra else 'exec "$tool" "$@"'
+        # The toolkit command is resolved through PATH, but the shim itself must
+        # not match: a checkout whose bin/ is first on PATH would otherwise
+        # re-exec itself until the process limit.
+        toolkit = f"""# Resolve the toolkit command without ever resolving back to this checkout's
+# shim: a checkout whose bin/ is on PATH must still reach phone-tools.
+toolkit() {{
+  local name=$1 self candidate
+  self=$(readlink -f -- "$0")
+  local IFS=:
+  # PATH is the colon-separated list to split.
+  # shellcheck disable=SC2086
+  for candidate in $PATH; do
+    [ -n "$candidate" ] || candidate=.
+    candidate=$candidate/$name
+    [ -x "$candidate" ] || continue
+    [ "$(readlink -f -- "$candidate")" = "$self" ] && continue
+    printf '%s\\n' "$candidate"
+    return 0
+  done
+  printf '{script.id}: %s is not on PATH outside this checkout\\n' "$name" >&2
+  return 127
+}}
+"""
         if script.supports_check:
             return f"""#!/usr/bin/env bash
 # {script.id} is the shared phone-tools command. This wrapper keeps the
 # phone-link name; --check asks the toolkit's state query instead.
 set -eu
 
+{toolkit}
 args=()
 check=0
 for arg in "$@"; do
@@ -74,16 +99,25 @@ for arg in "$@"; do
   esac
 done
 if [ "$check" = 1 ]; then
-  exec {script.check_command} "${{args[@]}}"
+  # phone-state always prints JSON, so --json is accepted but not forwarded.
+  state_args=()
+  for arg in "${{args[@]}}"; do
+    [ "$arg" = "--json" ] || state_args+=("$arg")
+  done
+  tool=$(toolkit {script.check_command}) || exit
+  exec "$tool" "${{state_args[@]}}"
 fi
-exec {command} "${{args[@]}}"
+tool=$(toolkit {script.exec_command}) || exit
+exec "$tool" "${{args[@]}}"
 """
         return f"""#!/usr/bin/env bash
 # {script.id} is the shared phone-tools command. This wrapper keeps the
 # phone-link name and adds only the flags the old command implied.
 set -eu
 
-exec {command} "$@"
+{toolkit}
+tool=$(toolkit {script.exec_command}) || exit
+{launch}
 """
     if script.kind == "action":
         return f"""#!/usr/bin/env bash

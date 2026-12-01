@@ -3,4 +3,25 @@
 # phone-link name and adds only the flags the old command implied.
 set -eu
 
-exec phone-reboot --unlock "$@"
+# Resolve the toolkit command without ever resolving back to this checkout's
+# shim: a checkout whose bin/ is on PATH must still reach phone-tools.
+toolkit() {
+  local name=$1 self candidate
+  self=$(readlink -f -- "$0")
+  local IFS=:
+  # PATH is the colon-separated list to split.
+  # shellcheck disable=SC2086
+  for candidate in $PATH; do
+    [ -n "$candidate" ] || candidate=.
+    candidate=$candidate/$name
+    [ -x "$candidate" ] || continue
+    [ "$(readlink -f -- "$candidate")" = "$self" ] && continue
+    printf '%s\n' "$candidate"
+    return 0
+  done
+  printf 'phone-reboot-unlock: %s is not on PATH outside this checkout\n' "$name" >&2
+  return 127
+}
+
+tool=$(toolkit phone-reboot) || exit
+exec "$tool" --unlock "$@"

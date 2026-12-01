@@ -43,6 +43,7 @@ class UnlockShimCase(Case):
         "test_forwards_exit_codes": 6,
         "test_forwards_json": 4,
         "test_check_uses_phone_state": 3,
+        "test_check_accepts_json": 2,
         "test_check_forwards_state_failure": 2,
     }
 
@@ -96,6 +97,16 @@ class UnlockShimCase(Case):
             self.sandbox.read_log("phone-unlock.log"),
             "",
             "--check never runs the unlocking command",
+        )
+
+    def test_check_accepts_json(self) -> None:
+        self.sandbox.write_log("state_exit", "0\n")
+        run = self.run_command("--check", "--json")
+        self.assert_exit(run, 0, "--check accepts --json")
+        self.assert_text_absent(
+            self.sandbox.read_log("phone-state.log"),
+            "--json",
+            "phone-state gets no unsupported --json",
         )
 
     def test_check_forwards_state_failure(self) -> None:
